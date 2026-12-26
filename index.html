@@ -1773,6 +1773,23 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
                     <input type="radio" name="newpage-type" value="empty" id="newpage-type-empty" onchange="updateNewPageModalFields()" style="width: auto; margin: 0;">
                     <span><strong data-i18n="modal.newpage.type.empty">Empty (free canvas)</strong> <span style="color:#999; font-size:0.85em;" data-i18n="modal.newpage.type.empty.hint">— no background, set scale later</span></span>
                 </label>
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; background: #2a2a2a; border-radius: 4px;">
+                    <input type="radio" name="newpage-type" value="poster" id="newpage-type-poster" onchange="updateNewPageModalFields()" style="width: auto; margin: 0;">
+                    <span><strong data-i18n="modal.newpage.type.poster">🪧 Sign</strong> <span style="color:#999; font-size:0.85em;" data-i18n="modal.newpage.type.poster.hint">— printable sign on a sheet of paper</span></span>
+                </label>
+            </div>
+        </div>
+        <!-- Sign-specific controls. Hidden unless type=poster. Paper is shown
+             at real size; the sign's contents are edited in the Sign tab. -->
+        <div id="newpage-poster-group" style="display: none; margin-bottom: 12px; padding: 12px; background: #232323; border-radius: 4px; border-left: 3px solid #2E75B6;">
+            <div style="margin-bottom: 10px;">
+                <label style="font-size: 0.85em; color: #ccc; display: block; margin-bottom: 4px;" data-i18n="poster.paper">Paper size</label>
+                <select id="newpage-poster-paper" style="width: 100%;"></select>
+            </div>
+            <label style="font-size: 0.85em; color: #ccc; display: block; margin-bottom: 4px;" data-i18n="poster.orientation">Orientation</label>
+            <div style="display: flex; gap: 8px;">
+                <button type="button" id="newpage-poster-orient-portrait" onclick="setNewPagePosterOrient('portrait')" style="flex: 1; padding: 8px; background: #555; color: white; border: none; border-radius: 4px; cursor: pointer;" data-i18n="poster.portrait">Portrait</button>
+                <button type="button" id="newpage-poster-orient-landscape" onclick="setNewPagePosterOrient('landscape')" style="flex: 1; padding: 8px; background: #2E75B6; color: white; border: none; border-radius: 4px; cursor: pointer;" data-i18n="poster.landscape">Landscape</button>
             </div>
         </div>
         <!-- Sheet-specific controls. Hidden unless type=sheet. -->
@@ -2181,6 +2198,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
             <button class="ribbon-btn tab-btn" id="tab-annotate" onclick="setTab('annotate')" data-i18n="tab.annotate" title="Dimensions, lines, polylines, and text labels">📏 Annotate</button>
             <button class="ribbon-btn tab-btn" id="tab-attendants" onclick="setTab('attendants')" data-i18n="tab.attendants" title="Attendant posts, shifts, and schedule">🧍 Attendants</button>
             <button class="ribbon-btn tab-btn" id="tab-layers" onclick="setTab('layers')" data-i18n="tab.layers" title="Show/hide layers of the plan">👁️ Layers</button>
+            <button class="ribbon-btn tab-btn" id="tab-poster" onclick="setTab('poster')" data-i18n="tab.poster" title="Sign: paper size, background and contents" style="display: none;">🪧 Sign</button>
         </div>
         <div class="ribbon-title" data-i18n="ribbon.tools">Tools & Filters</div>
     </div>
@@ -2302,6 +2320,18 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
                     <button class="btn-full" style="background: #555; margin-top: 6px;" onclick="resetLogo()" data-i18n="project.logo.reset">↻ Reset to Default</button>
                     <div style="font-size: 0.75em; color: #888; margin-top: 8px; font-style: italic;" data-i18n="project.logo.note">
                         Logo is saved with this project's .json file.
+                    </div>
+                </div>
+                <div class="collapse-header collapsed" data-collapse-target="pcolors-body" onclick="toggleCollapse(this)" style="margin-top: 6px;">
+                    <span class="title" data-i18n="pcolors.header">🎨 Project Colors</span>
+                    <span class="chevron">▼</span>
+                </div>
+                <div id="pcolors-body" class="collapse-body collapsed">
+                    <p style="font-size: 0.8em; color: #aaa; margin: 8px 0;" data-i18n="pcolors.desc">Colors saved here show up in every color picker in the app and are saved in this project's .json file.</p>
+                    <div id="pcolors-list" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom: 8px;"></div>
+                    <div style="display: flex; gap: 6px; align-items: center;">
+                        <input type="color" id="pcolors-new" value="#2e75b6" style="width: 44px; height: 28px; padding: 0; border: 1px solid #555; background: none;">
+                        <button class="btn-full btn-primary" style="margin: 0;" onclick="addProjectColor(document.getElementById('pcolors-new').value)" data-i18n="pcolors.add">+ Add Color</button>
                     </div>
                 </div>
                 <div class="collapse-header collapsed" data-collapse-target="merge-body" onclick="toggleCollapse(this)" style="margin-top: 6px;">
@@ -2629,6 +2659,38 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
             </div>
         </div>
 
+        <!-- Sign page panel (page.poster). Internally "poster" because "sign"
+             already means Key Items (page.signs / project.signTypes). -->
+        <div id="panel-poster" class="panel-content">
+            <div class="panel-tools">
+                <div class="input-group">
+                    <label data-i18n="poster.paper" for="poster-paper">Paper size</label>
+                    <select id="poster-paper" onchange="setPosterPaper(this.value)" style="width: 100%;"></select>
+                </div>
+                <div class="input-group">
+                    <label data-i18n="poster.orientation">Orientation</label>
+                    <div style="display: flex; gap: 8px;">
+                        <button type="button" id="poster-orient-portrait" onclick="setPosterOrient('portrait')" style="flex: 1; padding: 6px; background: #555; color: white; border: none; border-radius: 4px; cursor: pointer;" data-i18n="poster.portrait">Portrait</button>
+                        <button type="button" id="poster-orient-landscape" onclick="setPosterOrient('landscape')" style="flex: 1; padding: 6px; background: #2E75B6; color: white; border: none; border-radius: 4px; cursor: pointer;" data-i18n="poster.landscape">Landscape</button>
+                    </div>
+                    <div id="poster-size-text" style="font-size: 0.8em; color: #999; margin-top: 6px;"></div>
+                </div>
+                <div class="input-group">
+                    <label data-i18n="poster.bg" for="poster-bg">Background color</label>
+                    <div style="display: flex; gap: 6px; align-items: center;">
+                        <input type="color" id="poster-bg" value="#ffffff" oninput="setPosterBg(this.value, true)" onchange="setPosterBg(this.value)" style="width: 44px; height: 28px; padding: 0; border: 1px solid #555; background: none;">
+                        <input type="text" id="poster-bg-hex" class="text-input-dark" value="#ffffff" maxlength="7" onchange="setPosterBg(this.value)" style="flex: 1;">
+                    </div>
+                    <div id="poster-bg-palette" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;"></div>
+                </div>
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.85em; color: #ccc; cursor: pointer; margin-bottom: 10px;">
+                    <input type="checkbox" id="poster-margins-toggle" checked onchange="uiState.posterMargins = this.checked; render();" style="width: auto; margin: 0;">
+                    <span data-i18n="poster.margins">Show printer margin (¼ in)</span>
+                </label>
+                <div style="font-size: 0.8em; color: #999; font-style: italic; padding: 8px; background: #232323; border-radius: 4px;" data-i18n="poster.coming">Text, images, arrows and shapes are coming in the next update.</div>
+            </div>
+        </div>
+
         <div id="panel-layers" class="panel-content">
             <div class="panel-tools" style="padding-bottom: 8px;">
                 <div class="collapse-header collapsed" data-collapse-target="project-layers-body" onclick="toggleCollapse(this)">
@@ -2758,6 +2820,29 @@ const I18N_STRINGS = {
         "tab.annotate": "📏 Annotate",
         "tab.attendants": "🧍 Attendants",
         "tab.layers": "👁️ Layers",
+        "tab.poster": "🪧 Sign",
+        "panel.title.poster": "Sign",
+        "modal.newpage.type.poster": "🪧 Sign",
+        "modal.newpage.type.poster.hint": "— printable sign on a sheet of paper",
+        "poster.paper": "Paper size",
+        "poster.orientation": "Orientation",
+        "poster.portrait": "Portrait",
+        "poster.landscape": "Landscape",
+        "poster.bg": "Background color",
+        "poster.margins": "Show printer margin (¼ in)",
+        "poster.margin.label": "Printer margin",
+        "poster.coming": "Text, images, arrows and shapes are coming in the next update.",
+        "poster.print_soon": "Printing signs is coming in an upcoming update.",
+        "poster.sheet_note": "Sign page: paper size and background are set in the Sign tab.",
+        "pcolors.header": "🎨 Project Colors",
+        "pcolors.desc": "Colors saved here show up in every color picker in the app and are saved in this project's .json file.",
+        "pcolors.add": "+ Add Color",
+        "pcolors.empty": "No project colors yet.",
+        "pcolors.save_tip": "Save this color to Project Colors",
+        "pcolors.added": "Added to Project Colors",
+        "pcolors.exists": "That color is already in the palette",
+        "pcolors.remove_tip": "{c} — click to remove",
+        "pcolors.remove_confirm": "Remove {c} from Project Colors?",
         "common.new": "+ New",
         "ribbon.tools": "Tools & Filters",
         "btn.tutorials": "ℹ Help",
@@ -3560,6 +3645,29 @@ const I18N_STRINGS = {
         "tab.annotate": "📏 Anotar",
         "tab.attendants": "🧍 Acomodadores",
         "tab.layers": "👁️ Capas",
+        "tab.poster": "🪧 Letrero",
+        "panel.title.poster": "Letrero",
+        "modal.newpage.type.poster": "🪧 Letrero",
+        "modal.newpage.type.poster.hint": "— letrero imprimible en una hoja de papel",
+        "poster.paper": "Tamaño de papel",
+        "poster.orientation": "Orientación",
+        "poster.portrait": "Vertical",
+        "poster.landscape": "Horizontal",
+        "poster.bg": "Color de fondo",
+        "poster.margins": "Mostrar margen de impresión (¼ in)",
+        "poster.margin.label": "Margen de impresión",
+        "poster.coming": "Texto, imágenes, flechas y formas llegarán en la próxima actualización.",
+        "poster.print_soon": "La impresión de letreros llegará en una próxima actualización.",
+        "poster.sheet_note": "Página de letrero: el tamaño de papel y el fondo se ajustan en la pestaña Letrero.",
+        "pcolors.header": "🎨 Colores del proyecto",
+        "pcolors.desc": "Los colores guardados aquí aparecen en todos los selectores de color de la aplicación y se guardan en el archivo .json de este proyecto.",
+        "pcolors.add": "+ Agregar color",
+        "pcolors.empty": "Aún no hay colores del proyecto.",
+        "pcolors.save_tip": "Guardar este color en Colores del proyecto",
+        "pcolors.added": "Agregado a Colores del proyecto",
+        "pcolors.exists": "Ese color ya está en la paleta",
+        "pcolors.remove_tip": "{c} — clic para quitar",
+        "pcolors.remove_confirm": "¿Quitar {c} de Colores del proyecto?",
         "common.new": "+ Nuevo",
         "ribbon.tools": "Herramientas y Filtros",
         "btn.tutorials": "ℹ Ayuda",
@@ -4973,9 +5081,74 @@ const I18N_STRINGS = {
     // ─── FIX #6: Color palette via data attributes + event delegation ────────────
     const PRESET_COLORS = ['#e74c3c', '#e67e22', '#f1c40f', '#2ecc71', '#1abc9c', '#3498db', '#9b59b6', '#ff9ff3', '#ffffff', '#95a5a6', '#555555', '#000000'];
 
+    // ─── Project colors ──────────────────────────────────────────────────────
+    // User-saved colors stored in project.projectColors (saved in the .json).
+    // Every swatch palette in the app shows PRESET_COLORS followed by these.
+    function _normHex(v) {
+        v = String(v == null ? '' : v).trim();
+        if (!v) return null;
+        if (v[0] !== '#') v = '#' + v;
+        if (/^#[0-9a-f]{3}$/i.test(v)) v = '#' + v.slice(1).split('').map(x => x + x).join('');
+        return /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null;
+    }
+    function getProjectColors() {
+        if (!Array.isArray(project.projectColors)) project.projectColors = [];
+        return project.projectColors;
+    }
+    function paletteColors() {
+        return PRESET_COLORS.concat(getProjectColors().filter(c => PRESET_COLORS.indexOf(c) === -1));
+    }
+    function addProjectColor(c) {
+        const hex = _normHex(c);
+        if (!hex) return false;
+        const list = getProjectColors();
+        if (PRESET_COLORS.indexOf(hex) !== -1 || list.indexOf(hex) !== -1) { showToast(t('pcolors.exists')); return false; }
+        saveState();
+        list.push(hex);
+        hasUnsavedChanges = true;
+        refreshProjectColorUIs();
+        showToast(t('pcolors.added'));
+        return true;
+    }
+    function removeProjectColor(c) {
+        const list = getProjectColors();
+        const i = list.indexOf(c);
+        if (i === -1) return;
+        if (!confirm(t('pcolors.remove_confirm', { c }))) return;
+        saveState();
+        list.splice(i, 1);
+        hasUnsavedChanges = true;
+        refreshProjectColorUIs();
+    }
+    function buildProjectColorsList() {
+        const el = document.getElementById('pcolors-list');
+        if (!el) return;
+        const list = getProjectColors();
+        if (!list.length) { el.innerHTML = `<span style="font-size:0.8em; color:#888;">${escapeHTML(t('pcolors.empty'))}</span>`; return; }
+        el.innerHTML = list.map(c => `<button type="button" class="pcolor-chip" data-pcolor="${escapeHTML(c)}" title="${escapeHTML(t('pcolors.remove_tip', { c }))}" style="width:26px; height:26px; border-radius:4px; border:1px solid #666; cursor:pointer; background:${escapeHTML(c)};"></button>`).join('');
+        el.querySelectorAll('.pcolor-chip').forEach(b => b.addEventListener('click', () => removeProjectColor(b.dataset.pcolor)));
+    }
+    // A "+" swatch that saves whatever color getColor() returns.
+    function makeSaveColorSwatch(getColor, after) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'color-swatch pcolor-save';
+        b.textContent = '+';
+        b.title = t('pcolors.save_tip');
+        b.style.cssText = 'width: 20px; height: 20px; border-radius: 3px; cursor: pointer; border: 1px dashed #888; background: #2a2a2a; color: #ccc; font-size: 14px; line-height: 16px; padding: 0;';
+        b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (addProjectColor(getColor()) && after) after(); });
+        return b;
+    }
+    function refreshProjectColorUIs() {
+        buildProjectColorsList();
+        if (typeof syncPosterPanel === 'function' && getActivePage() && getActivePage().poster) syncPosterPanel();
+        // Re-render sidebar lists so their inline palettes pick up the change.
+        if (typeof updateUI === 'function') updateUI();
+    }
+
     function getPaletteHTML(funcName, index, propName = '') {
         let html = '<div style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px;">';
-        PRESET_COLORS.forEach(c => {
+        paletteColors().forEach(c => {
             // Use data attributes instead of inline onclick to avoid injection risk
             html += `<div class="color-swatch" style="background-color: ${escapeHTML(c)};"
                 data-palette-fn="${escapeHTML(funcName)}"
@@ -5386,7 +5559,9 @@ const I18N_STRINGS = {
             // Project-level: attendants is global (not per-page) so we snapshot the whole thing.
             // Same for attendantTypes since edits there are also undoable.
             attendants: project.attendants,
-            attendantTypes: project.attendantTypes
+            attendantTypes: project.attendantTypes,
+            poster: page.poster,
+            projectColors: project.projectColors
         });
         undoStack.push(state);
         if (undoStack.length > 30) undoStack.shift();
@@ -5409,7 +5584,9 @@ const I18N_STRINGS = {
             attLegend: page.attLegend,
             chairLegend: page.chairLegend,
             attendants: project.attendants,
-            attendantTypes: project.attendantTypes
+            attendantTypes: project.attendantTypes,
+            poster: page.poster,
+            projectColors: project.projectColors
         });
     }
 
@@ -5427,6 +5604,8 @@ const I18N_STRINGS = {
         page.chairLegend = s.chairLegend || { show: false, x: 40, y: 410, scale: 1 };
         if (s.attendants) project.attendants = s.attendants;
         if (s.attendantTypes) project.attendantTypes = s.attendantTypes;
+        if (s.poster && page.poster) page.poster = s.poster;
+        if (Array.isArray(s.projectColors)) project.projectColors = s.projectColors;
     }
 
     function undo() {
@@ -6195,11 +6374,13 @@ const I18N_STRINGS = {
 
         // Build an inline swatch row that sets the color input by id when clicked.
         const swatchRow = (inputId) => {
-            const swatches = PRESET_COLORS.map(c =>
+            const swatches = paletteColors().map(c =>
                 `<button type="button" class="color-swatch" style="background-color: ${escapeHTML(c)};"
                     title="${escapeHTML(c)}"
                     onclick="document.getElementById('${inputId}').value='${escapeHTML(c)}';"></button>`
-            ).join('');
+            ).join('') + `<button type="button" class="color-swatch" title="${escapeHTML(t('pcolors.save_tip'))}"
+                    style="border: 1px dashed #888; background: #2a2a2a; color: #ccc; font-size: 13px; line-height: 1; padding: 0;"
+                    onclick="addProjectColor(document.getElementById('${inputId}').value);">+</button>`;
             return `<div style="display: flex; flex-wrap: wrap; gap: 3px;">${swatches}</div>`;
         };
 
@@ -10483,6 +10664,11 @@ const I18N_STRINGS = {
         // Sync the Units + Rounding dropdowns with project state.
         updateUnitControls();
         const pActive = getActivePage();
+        // Sign pages only use the Project and Sign tabs; floor-plan pages never
+        // show the Sign tab. Keep activeTab consistent with the page kind.
+        if (pActive && pActive.poster) { if (activeTab !== 'project' && activeTab !== 'poster') activeTab = 'poster'; }
+        else if (activeTab === 'poster') activeTab = 'project';
+        syncRibbonForPage();
 
         document.querySelectorAll('.panel-content').forEach(p => p.classList.remove('active'));
         document.querySelectorAll('.ribbon-btn.tab-btn').forEach(b => b.classList.remove('active'));
@@ -10495,6 +10681,7 @@ const I18N_STRINGS = {
         else if (activeTab === 'annotate') { activePanel = 'panel-line'; panelTitleKey = 'panel.title.annotate'; }
         else if (activeTab === 'attendants') { activePanel = 'panel-attendants'; panelTitleKey = 'panel.title.attendants'; }
         else if (activeTab === 'layers') { activePanel = 'panel-layers'; panelTitleKey = 'panel.title.layers'; }
+        else if (activeTab === 'poster') { activePanel = 'panel-poster'; panelTitleKey = 'panel.title.poster'; }
         const panelTitle = t(panelTitleKey);
 
         document.getElementById(activePanel).classList.add('active');
@@ -10511,6 +10698,8 @@ const I18N_STRINGS = {
         if (activeTab === 'annotate') { buildLinesList(); buildTextList(); syncGridFields(); const _rt=document.getElementById('repeat-tool-toggle'); if(_rt) _rt.checked=_repeatTool; }
         if (activeTab === 'attendants') { buildAttendantsPanel(); }
         if (activeTab === 'layers') { buildLayersPanel(); }
+        if (activeTab === 'poster') { syncPosterPanel(); }
+        if (activeTab === 'project') { buildProjectColorsList(); }
 
         highlightActiveTool();
         const scale = pActive.pixelsPerFoot;
@@ -10975,7 +11164,7 @@ const I18N_STRINGS = {
         project.pages.forEach((p, i) => {
             const isActive = i === project.activePageIndex;
             el.innerHTML += `<li class="list-item ${isActive ? 'active' : ''}" onclick="switchPage(${i})">
-                <span style="pointer-events: none;">${p.excludeFromTotals ? '<span style="color:#f1c40f;" title="Reference sheet — not counted">\u2605</span> ' : ''}${escapeHTML(p.name)}</span>
+                <span style="pointer-events: none;">${p.poster ? '🪧 ' : ''}${p.excludeFromTotals ? '<span style="color:#f1c40f;" title="Reference sheet — not counted">\u2605</span> ' : ''}${escapeHTML(p.name)}</span>
                 <div>
                     ${reorderArrowsHTML('movePage', i, total)}
                     ${isActive ? `<button class="icon-btn" onclick="event.stopPropagation(); editPageModal(${i})">✎</button>` : ''}
@@ -10998,7 +11187,7 @@ const I18N_STRINGS = {
         project.pages.forEach((p, i) => {
             const isActive = i === project.activePageIndex;
             html += `<button class="page-tab${isActive ? ' active' : ''}" data-page-index="${i}" role="tab" aria-selected="${isActive}" title="${escapeHTML(p.name)}">
-                <span class="tab-name">${p.excludeFromTotals ? '<span style="color:#f1c40f;">\u2605</span> ' : ''}${escapeHTML(p.name)}</span>
+                <span class="tab-name">${p.poster ? '🪧 ' : ''}${p.excludeFromTotals ? '<span style="color:#f1c40f;">\u2605</span> ' : ''}${escapeHTML(p.name)}</span>
             </button>`;
         });
         // Add-new-page button at the end.
@@ -11894,7 +12083,7 @@ const I18N_STRINGS = {
         const el = document.getElementById(paletteId);
         if (!el) return;
         el.innerHTML = '';
-        PRESET_COLORS.forEach(c => {
+        paletteColors().forEach(c => {
             const sw = document.createElement('div');
             sw.className = 'color-swatch';
             sw.style.cssText = `background-color: ${c}; width: 20px; height: 20px; border-radius: 3px; cursor: pointer; border: 1px solid #555;`;
@@ -11905,6 +12094,8 @@ const I18N_STRINGS = {
             });
             el.appendChild(sw);
         });
+        el.appendChild(makeSaveColorSwatch(() => document.getElementById(colorInputId).value,
+            () => _populatePaletteFor(paletteId, colorInputId, hexInputId)));
     }
 
     // Keep the color picker and hex text input in sync. Called once per modal
@@ -13056,6 +13247,10 @@ const I18N_STRINGS = {
         if (printSel) { const cur = printSel.value; printSel.innerHTML = _paperOptionsHTML(false); if (cur && SHEET_PRESETS[cur]) printSel.value = cur; }
         const npSel = document.getElementById('newpage-sheet-preset');
         if (npSel) { const cur = npSel.value; npSel.innerHTML = _paperOptionsHTML(true, t('modal.newpage.preset.custom')); if (cur) npSel.value = cur; }
+        ['newpage-poster-paper', 'poster-paper'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) { const cur = el.value; el.innerHTML = _paperOptionsHTML(false); el.value = (cur && SHEET_PRESETS[cur]) ? cur : POSTER_DEFAULT_PAPER; }
+        });
     }
 
     let _newPageOrientation = 'portrait';
@@ -13122,6 +13317,9 @@ const I18N_STRINGS = {
             document.getElementById('newpage-sheet-preset').value = 'custom';
             scaleEl.value = 'imp_1_4';  // 1/4" = 1' default
             _newPageOrientation = 'portrait';
+            const ppEl = document.getElementById('newpage-poster-paper');
+            if (ppEl) ppEl.value = POSTER_DEFAULT_PAPER;
+            setNewPagePosterOrient(POSTER_DEFAULT_ORIENT);
         }
         updateNewPageOrientationButtons();
         updateNewPageModalFields();
@@ -13140,6 +13338,8 @@ const I18N_STRINGS = {
     function updateNewPageModalFields() {
         const type = document.querySelector('input[name="newpage-type"]:checked')?.value || 'sheet';
         document.getElementById('newpage-sheet-group').style.display = (type === 'sheet') ? 'block' : 'none';
+        const _pg = document.getElementById('newpage-poster-group');
+        if (_pg) _pg.style.display = (type === 'poster') ? 'block' : 'none';
         document.getElementById('newpage-blueprint-hint').style.display = (type === 'blueprint') ? 'block' : 'none';
     }
 
@@ -13208,6 +13408,10 @@ const I18N_STRINGS = {
                 // pixel size on screen is widthIn × ppi, independent of scale —
                 // changing scale only affects how big items appear on the sheet.
                 newPage.pixelsPerFoot = drawingScale * PIXELS_PER_PAPER_INCH;
+            }
+            if (type === 'poster') {
+                const pk = (document.getElementById('newpage-poster-paper') || {}).value || POSTER_DEFAULT_PAPER;
+                applyPosterToPage(newPage, pk, _newPagePosterOrient);
             }
             project.pages.push(newPage);
             if (window.cpTrack && project.pages.length >= 2) cpTrack('built_out');
@@ -13311,6 +13515,183 @@ const I18N_STRINGS = {
         updateUI(); triggerUpdate();
     }
 
+    // ─── Sign pages (internal name: poster) ─────────────────────────────────────
+    // A Sign page is a page whose content is a printable sign rather than a
+    // floor plan. It lives in page.poster:
+    //   { paper, orient, widthIn, heightIn, bg, items: [] }
+    // Called "poster" in code because "sign" already means Key Items
+    // (page.signs / project.signTypes). The paper is drawn at real size
+    // (PIXELS_PER_PAPER_INCH per inch) and pixelsPerFoot is full scale, so any
+    // measurement on a sign page reads in real paper inches.
+    const POSTER_DEFAULT_PAPER = 'tabloid';
+    const POSTER_DEFAULT_ORIENT = 'landscape';
+    const POSTER_MARGIN_IN = 0.25;
+    let _newPagePosterOrient = POSTER_DEFAULT_ORIENT;
+
+    function posterPaperSize(paperKey, orient) {
+        const p = SHEET_PRESETS[paperKey] || SHEET_PRESETS[POSTER_DEFAULT_PAPER];
+        let w = p.unit === 'mm' ? p.w / 25.4 : p.w, h = p.unit === 'mm' ? p.h / 25.4 : p.h;
+        const lo = Math.min(w, h), hi = Math.max(w, h);
+        return orient === 'portrait' ? { widthIn: lo, heightIn: hi } : { widthIn: hi, heightIn: lo };
+    }
+    function applyPosterToPage(page, paperKey, orient) {
+        if (!SHEET_PRESETS[paperKey]) paperKey = POSTER_DEFAULT_PAPER;
+        orient = orient === 'portrait' ? 'portrait' : 'landscape';
+        const sz = posterPaperSize(paperKey, orient);
+        page.poster = { paper: paperKey, orient, widthIn: sz.widthIn, heightIn: sz.heightIn, bg: '#ffffff', items: [] };
+        page.sheet = null;
+        page.imgData = null;
+        page.pixelsPerFoot = 12 * PIXELS_PER_PAPER_INCH;  // full size: 12" on paper = 1'
+        // Floor-plan legends don't apply to a sign.
+        ['legend', 'seatLegend', 'attLegend', 'chairLegend'].forEach(k => { if (page[k]) page[k].show = false; });
+        return page;
+    }
+    // Repair a loaded page.poster (called from validateAndMigrateProject).
+    function normalizePosterPage(p) {
+        const P = p.poster;
+        if (!SHEET_PRESETS[P.paper]) P.paper = POSTER_DEFAULT_PAPER;
+        P.orient = P.orient === 'portrait' ? 'portrait' : 'landscape';
+        if (!(typeof P.widthIn === 'number' && P.widthIn > 0 && typeof P.heightIn === 'number' && P.heightIn > 0)) {
+            const sz = posterPaperSize(P.paper, P.orient); P.widthIn = sz.widthIn; P.heightIn = sz.heightIn;
+        }
+        P.bg = _normHex(P.bg) || '#ffffff';
+        if (!Array.isArray(P.items)) P.items = [];
+        P.items = P.items.filter(it => it && typeof it === 'object');
+        p.sheet = null;
+        p.imgData = null;
+        p.pixelsPerFoot = 12 * PIXELS_PER_PAPER_INCH;
+    }
+    function fitPosterView(page) {
+        const P = page && page.poster; if (!P) return;
+        const sW = P.widthIn * PIXELS_PER_PAPER_INCH, sH = P.heightIn * PIXELS_PER_PAPER_INCH;
+        const cw = (typeof canvas !== 'undefined' && canvas.width) || 1200;
+        const ch = (typeof canvas !== 'undefined' && canvas.height) || 800;
+        view.zoom = Math.min(cw / sW, ch / sH) * 0.9;
+        view.x = (cw - sW * view.zoom) / 2;
+        view.y = (ch - sH * view.zoom) / 2;
+    }
+    function syncRibbonForPage() {
+        const page = getActivePage();
+        const isPoster = !!(page && page.poster);
+        ['area', 'obs', 'screen', 'sign', 'annotate', 'attendants', 'layers'].forEach(k => {
+            const b = document.getElementById('tab-' + k);
+            if (b) b.style.display = isPoster ? 'none' : '';
+        });
+        const pb = document.getElementById('tab-poster');
+        if (pb) pb.style.display = isPoster ? '' : 'none';
+    }
+    function _setOrientButtons(prefix, orient) {
+        const pBtn = document.getElementById(prefix + '-portrait'), lBtn = document.getElementById(prefix + '-landscape');
+        if (pBtn) pBtn.style.background = orient === 'portrait' ? '#2E75B6' : '#555';
+        if (lBtn) lBtn.style.background = orient === 'landscape' ? '#2E75B6' : '#555';
+    }
+    function setNewPagePosterOrient(orient) {
+        _newPagePosterOrient = orient === 'portrait' ? 'portrait' : 'landscape';
+        _setOrientButtons('newpage-poster-orient', _newPagePosterOrient);
+    }
+    function _posterResize(paperKey, orient) {
+        const page = getActivePage(); if (!page || !page.poster) return;
+        const P = page.poster;
+        if (!SHEET_PRESETS[paperKey]) return;
+        saveState();
+        const oldW = P.widthIn, oldH = P.heightIn;
+        const sz = posterPaperSize(paperKey, orient);
+        P.paper = paperKey; P.orient = orient; P.widthIn = sz.widthIn; P.heightIn = sz.heightIn;
+        // Keep content in the same relative spot on the new sheet.
+        const sx = P.widthIn / oldW, sy = P.heightIn / oldH;
+        if (isFinite(sx) && isFinite(sy) && (sx !== 1 || sy !== 1)) {
+            P.items.forEach(it => { if (typeof it.x === 'number') it.x *= sx; if (typeof it.y === 'number') it.y *= sy; });
+        }
+        fitPosterView(page);
+        hasUnsavedChanges = true;
+        updateUI(); render();
+    }
+    function setPosterPaper(paperKey) { const P = getActivePage().poster; if (P) _posterResize(paperKey, P.orient); }
+    function setPosterOrient(orient) { const P = getActivePage().poster; if (P && P.orient !== orient) _posterResize(P.paper, orient); }
+    let _posterBgUndoArmed = true;
+    function setPosterBg(value, live) {
+        const page = getActivePage(); if (!page || !page.poster) return;
+        const hex = _normHex(value);
+        if (!hex) { syncPosterPanel(); return; }
+        // One undo step per color pick, not one per drag tick of the picker.
+        if (_posterBgUndoArmed) { saveState(); _posterBgUndoArmed = false; }
+        if (!live) _posterBgUndoArmed = true;
+        page.poster.bg = hex;
+        hasUnsavedChanges = true;
+        const hexEl = document.getElementById('poster-bg-hex'); if (hexEl) hexEl.value = hex;
+        const colEl = document.getElementById('poster-bg'); if (colEl && colEl.value !== hex) colEl.value = hex;
+        render();
+    }
+    function syncPosterPanel() {
+        const page = getActivePage(); if (!page || !page.poster) return;
+        const P = page.poster;
+        const sel = document.getElementById('poster-paper');
+        if (sel) { if (!sel.options.length) sel.innerHTML = _paperOptionsHTML(false); sel.value = P.paper; }
+        _setOrientButtons('poster-orient', P.orient);
+        const sz = document.getElementById('poster-size-text');
+        if (sz) {
+            const fmt = n => (Math.round(n * 100) / 100).toString();
+            const mm = getUnits() === 'mm' || getUnits() === 'm';
+            sz.textContent = mm ? `${Math.round(P.widthIn * 25.4)} × ${Math.round(P.heightIn * 25.4)} mm`
+                                : `${fmt(P.widthIn)} × ${fmt(P.heightIn)} in`;
+        }
+        const colEl = document.getElementById('poster-bg'), hexEl = document.getElementById('poster-bg-hex');
+        if (colEl) colEl.value = P.bg; if (hexEl) hexEl.value = P.bg;
+        const mt = document.getElementById('poster-margins-toggle'); if (mt) mt.checked = uiState.posterMargins !== false;
+        const pal = document.getElementById('poster-bg-palette');
+        if (pal) {
+            pal.innerHTML = '';
+            paletteColors().forEach(c => {
+                const sw = document.createElement('div');
+                sw.className = 'color-swatch';
+                sw.style.cssText = `background-color: ${c}; width: 20px; height: 20px; border-radius: 3px; cursor: pointer; border: 1px solid #555;`;
+                sw.title = c;
+                sw.addEventListener('click', () => setPosterBg(c));
+                pal.appendChild(sw);
+            });
+            pal.appendChild(makeSaveColorSwatch(() => getActivePage().poster.bg));
+        }
+    }
+    function drawPosterPage(ctx, v, page, isLive) {
+        const P = page.poster;
+        const W = P.widthIn * PIXELS_PER_PAPER_INCH, H = P.heightIn * PIXELS_PER_PAPER_INCH;
+        if (isLive) {
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,0.55)';
+            ctx.shadowBlur = 18;  // shadow blur is in screen px, unaffected by zoom
+            ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 4;
+            ctx.fillStyle = P.bg || '#ffffff';
+            ctx.fillRect(0, 0, W, H);
+            ctx.restore();
+        } else {
+            ctx.fillStyle = P.bg || '#ffffff';
+            ctx.fillRect(0, 0, W, H);
+        }
+        ctx.strokeStyle = '#444';
+        ctx.lineWidth = 1 / v.zoom;
+        ctx.strokeRect(0, 0, W, H);
+        if (isLive && uiState.posterMargins !== false) {
+            const m = POSTER_MARGIN_IN * PIXELS_PER_PAPER_INCH;
+            ctx.save();
+            ctx.strokeStyle = 'rgba(46, 117, 182, 0.6)';
+            ctx.lineWidth = 1 / v.zoom;
+            ctx.setLineDash([6 / v.zoom, 4 / v.zoom]);
+            ctx.strokeRect(m, m, W - 2 * m, H - 2 * m);
+            ctx.restore();
+        }
+        if (isLive && !(P.items && P.items.length)) {
+            // Empty-sign hint, screen only.
+            const fs = Math.min(W, H) * 0.045;
+            ctx.save();
+            ctx.fillStyle = 'rgba(128,128,128,0.45)';
+            ctx.font = `${fs}px Helvetica, Arial, "Liberation Sans", sans-serif`;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            const label = (SHEET_PRESETS[P.paper] ? SHEET_PRESETS[P.paper].label : '') + ' · ' + t(P.orient === 'portrait' ? 'poster.portrait' : 'poster.landscape');
+            ctx.fillText(label, W / 2, H / 2);
+            ctx.restore();
+        }
+    }
+
     // ─── Grid overlay helpers ──────────────────────────────────────────────────
     // The grid is a screen-only drawing aid (never printed). It stores its
     // spacing in feet internally but the UI displays/edits in the project's
@@ -13375,6 +13756,17 @@ const I18N_STRINGS = {
         const btnRemove = document.getElementById('btn-sheet-remove');
         if (!info) return;  // Project tab not currently mounted
         const page = getActivePage();
+        // Sign pages: background and scale are fixed (paper at full size), so
+        // hide the blueprint / sheet / scale controls and point to the Sign tab.
+        const _isPoster = !!(page && page.poster);
+        const _upEl = document.getElementById('upload'), _calBtn = document.getElementById('btn-start-calibrate');
+        if (_upEl && _upEl.parentElement) _upEl.parentElement.style.display = _isPoster ? 'none' : '';
+        if (_calBtn) _calBtn.style.display = _isPoster ? 'none' : '';
+        if (_isPoster) {
+            info.innerText = t('poster.sheet_note');
+            btnEdit.style.display = 'none'; btnAdd.style.display = 'none'; btnRemove.style.display = 'none';
+            return;
+        }
         if (page && page.sheet && page.sheet.widthIn) {
             // Display: "Drawing sheet: 24 in × 36 in @ 1/4" = 1'"
             const w = formatSheetLength(page.sheet.widthIn);
@@ -13619,6 +14011,10 @@ const I18N_STRINGS = {
             bgImage = new Image();
             bgImage.onload = () => { view.zoom = Math.min(canvas.width / bgImage.width, canvas.height / bgImage.height) * 0.9; view.x = (canvas.width - bgImage.width * view.zoom) / 2; view.y = (canvas.height - bgImage.height * view.zoom) / 2; needsCacheUpdate = true; render(); };
             bgImage.src = page.imgData;
+        } else if (page.poster) {
+            bgImage = new Image();
+            fitPosterView(page);
+            render();
         } else if (page.sheet && page.sheet.widthIn && page.sheet.heightIn) {
             // Fit the sheet to the viewport — same idea as the blueprint
             // branch, but using sheet dimensions × PIXELS_PER_PAPER_INCH.
@@ -13631,6 +14027,8 @@ const I18N_STRINGS = {
             view.y = (ch - sH * view.zoom) / 2;
             render();
         } else { bgImage = new Image(); render(); }
+        if (page.poster) activeTab = 'poster';
+        else if (activeTab === 'poster') activeTab = 'project';
         updateUI();
     }
 
@@ -16446,6 +16844,13 @@ const I18N_STRINGS = {
         const page = getActivePage();
         if (!page.measures) page.measures = [];
 
+        // Sign pages draw only the sign — none of the floor-plan layers apply.
+        if (page.poster) {
+            drawPosterPage(targetCtx, v, page, isLive);
+            targetCtx.restore();
+            return;
+        }
+
         // Drawing sheet — synthetic white background, rendered before anything
         // else so items draw on top of it. Stored as paper dimensions in inches;
         // its on-screen pixel size = widthIn × PIXELS_PER_PAPER_INCH, independent
@@ -17806,6 +18211,11 @@ const I18N_STRINGS = {
             if (isNaN(p) || p < 0) delete raw.precision; else raw.precision = p;
         }
 
+        // Project colors (user palette) — optional, deduped, valid hex only.
+        raw.projectColors = Array.isArray(raw.projectColors)
+            ? Array.from(new Set(raw.projectColors.map(_normHex).filter(Boolean)))
+            : [];
+
         raw.pages.forEach(p => {
             if (!Array.isArray(p.shapes)) p.shapes = [];
             // Legacy cleanup: a per-area labelSize of exactly 18 was the old
@@ -17847,6 +18257,9 @@ const I18N_STRINGS = {
             } else {
                 p.sheet = null;
             }
+            // Sign page (page.poster) — optional; repair or drop.
+            if (p.poster && typeof p.poster === 'object') normalizePosterPage(p);
+            else delete p.poster;
             // Validate shape points are arrays of {x,y}
             p.shapes = p.shapes.filter(s => s && typeof s.type === 'string' && Array.isArray(s.points));
             p.signs = p.signs.filter(s => s && typeof s.x === 'number' && typeof s.y === 'number');
@@ -18166,6 +18579,13 @@ const I18N_STRINGS = {
             }
         });
 
+        // ─── Project colors: union, keeping local order first ───
+        const _pc = getProjectColors();
+        (Array.isArray(incoming.projectColors) ? incoming.projectColors : []).forEach(c => {
+            const h = _normHex(c);
+            if (h && PRESET_COLORS.indexOf(h) === -1 && _pc.indexOf(h) === -1) _pc.push(h);
+        });
+
         // ─── Merge pages using the per-item plan ───
         // For each incoming page: if no local match, add the page object (with
         // its blueprint/calibration intact) but EMPTY of placed items. Items
@@ -18188,6 +18608,7 @@ const I18N_STRINGS = {
                 const np = {
                     name: p.name,
                     imgData: p.imgData || null,
+                    sheet: p.sheet ? JSON.parse(JSON.stringify(p.sheet)) : null,
                     pixelsPerFoot: p.pixelsPerFoot || 0,
                     shapes: [],
                     screens: [],
@@ -18199,6 +18620,8 @@ const I18N_STRINGS = {
                     seatLegend: p.seatLegend ? JSON.parse(JSON.stringify(p.seatLegend)) : { show: false, x: 40, y: 150, scale: 1 },
                     attLegend: p.attLegend ? JSON.parse(JSON.stringify(p.attLegend)) : { show: false, x: 40, y: 280, scale: 1 },
                 };
+                // A merged Sign page brings its whole sign along.
+                if (p.poster && typeof p.poster === 'object') { np.poster = JSON.parse(JSON.stringify(p.poster)); normalizePosterPage(np); }
                 project.pages.push(np);
                 localPagesByName.set(key, project.pages.length - 1);
             }
@@ -18707,6 +19130,7 @@ const I18N_STRINGS = {
         } else { s.textContent = ''; }
     }
     function showPrintOptions(type, schedFilters, schedSel) {
+        if (type === 'layout' && getActivePage() && getActivePage().poster) { showToast(t('poster.print_soon')); return; }
         _printOptionsType = type;
         _printSchedFilters = schedFilters || null;
         _printSchedSel = schedSel || null;
