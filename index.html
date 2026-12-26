@@ -784,6 +784,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
            sections together are taller than the sidebar, the whole panel
            scrolls as one unit instead of any single section scrolling on its own. */
         #panel-project.panel-content { overflow-y: auto; }
+        #panel-poster.panel-content { overflow-y: auto; }
+        body.poster-mode #crosshair-overlay { display: none !important; }
 
         /* A "grow-section" claims a fair share of vertical space in its
            flex parent when its body is expanded. With flex-basis: 0 the
@@ -2663,31 +2665,112 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
              already means Key Items (page.signs / project.signTypes). -->
         <div id="panel-poster" class="panel-content">
             <div class="panel-tools">
-                <div class="input-group">
-                    <label data-i18n="poster.paper" for="poster-paper">Paper size</label>
-                    <select id="poster-paper" onchange="setPosterPaper(this.value)" style="width: 100%;"></select>
-                </div>
-                <div class="input-group">
-                    <label data-i18n="poster.orientation">Orientation</label>
-                    <div style="display: flex; gap: 8px;">
-                        <button type="button" id="poster-orient-portrait" onclick="setPosterOrient('portrait')" style="flex: 1; padding: 6px; background: #555; color: white; border: none; border-radius: 4px; cursor: pointer;" data-i18n="poster.portrait">Portrait</button>
-                        <button type="button" id="poster-orient-landscape" onclick="setPosterOrient('landscape')" style="flex: 1; padding: 6px; background: #2E75B6; color: white; border: none; border-radius: 4px; cursor: pointer;" data-i18n="poster.landscape">Landscape</button>
+                <button class="btn-full btn-primary" onclick="posterAddText()" data-i18n="poster.add_text">+ Add Text</button>
+                <div style="font-size:0.75em; color:#888; margin:6px 0 10px;" data-i18n="poster.hint">Double-click the paper to add text there. Double-click text to edit it.</div>
+
+                <!-- Selected item properties -->
+                <div id="poster-props" style="display:none; padding:10px; background:#232323; border-radius:4px; border-left:3px solid #2E75B6; margin-bottom:10px;">
+                    <div id="poster-sel-count" style="font-size:0.8em; color:#f1c40f; margin-bottom:6px;"></div>
+                    <div class="input-group">
+                        <label data-i18n="poster.text" for="poster-text">Text</label>
+                        <textarea id="poster-text" rows="3" class="text-input-dark" style="width:100%; resize:vertical;" onfocus="_posterPropArmed=true" oninput="posterSetProp('text', this.value, true)" onchange="posterSetProp('text', this.value)"></textarea>
                     </div>
-                    <div id="poster-size-text" style="font-size: 0.8em; color: #999; margin-top: 6px;"></div>
-                </div>
-                <div class="input-group">
-                    <label data-i18n="poster.bg" for="poster-bg">Background color</label>
-                    <div style="display: flex; gap: 6px; align-items: center;">
-                        <input type="color" id="poster-bg" value="#ffffff" oninput="setPosterBg(this.value, true)" onchange="setPosterBg(this.value)" style="width: 44px; height: 28px; padding: 0; border: 1px solid #555; background: none;">
-                        <input type="text" id="poster-bg-hex" class="text-input-dark" value="#ffffff" maxlength="7" onchange="setPosterBg(this.value)" style="flex: 1;">
+                    <div class="input-group">
+                        <label data-i18n="poster.font" for="poster-font">Font</label>
+                        <select id="poster-font" style="width:100%;" onchange="posterSetProp('font', this.value)"></select>
                     </div>
-                    <div id="poster-bg-palette" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;"></div>
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+                        <div class="input-group">
+                            <label data-i18n="poster.size" for="poster-size">Size (pt)</label>
+                            <input type="number" id="poster-size" class="text-input-dark" min="1" max="2000" step="1" style="width:100%;" oninput="posterSetProp('size', this.value, true)" onchange="posterSetProp('size', this.value)">
+                        </div>
+                        <div class="input-group">
+                            <label data-i18n="poster.lh" for="poster-lh">Line spacing</label>
+                            <select id="poster-lh" style="width:100%;" onchange="posterSetProp('lh', this.value)">
+                                <option value="0.9">0.9</option><option value="1">1.0</option><option value="1.15">1.15</option><option value="1.3">1.3</option><option value="1.5">1.5</option><option value="2">2.0</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:4px; margin-bottom:10px;">
+                        <button type="button" id="poster-bold" style="flex:1; font-weight:bold; padding:5px 4px; background:#444; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.82em;" onclick="posterSetProp('bold', !(posterSelItems()[0]||{}).bold)" data-i18n-title="poster.bold" title="Bold">B</button>
+                        <button type="button" id="poster-italic" style="flex:1; font-style:italic; padding:5px 4px; background:#444; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.82em;" onclick="posterSetProp('italic', !(posterSelItems()[0]||{}).italic)" data-i18n-title="poster.italic" title="Italic">I</button>
+                        <button type="button" id="poster-align-left" style="flex:1; padding:5px 4px; background:#444; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.82em;" onclick="posterSetProp('align','left')" data-i18n-title="poster.align.left" title="Align text left">⯇≡</button>
+                        <button type="button" id="poster-align-center" style="flex:1; padding:5px 4px; background:#444; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.82em;" onclick="posterSetProp('align','center')" data-i18n-title="poster.align.center" title="Center text">≡</button>
+                        <button type="button" id="poster-align-right" style="flex:1; padding:5px 4px; background:#444; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.82em;" onclick="posterSetProp('align','right')" data-i18n-title="poster.align.right" title="Align text right">≡⯈</button>
+                    </div>
+                    <div class="input-group">
+                        <label data-i18n="poster.color" for="poster-color">Color</label>
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            <input type="color" id="poster-color" value="#000000" oninput="posterSetProp('color', this.value, true)" onchange="posterSetProp('color', this.value)" style="width:44px; height:28px; padding:0; border:1px solid #555; background:none;">
+                            <input type="text" id="poster-color-hex" class="text-input-dark" maxlength="7" onchange="posterSetProp('color', this.value)" style="flex:1;">
+                        </div>
+                        <div id="poster-color-palette" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;"></div>
+                    </div>
+                    <div class="input-group">
+                        <label data-i18n="poster.rotation" for="poster-rot">Rotation (°)</label>
+                        <input type="number" id="poster-rot" class="text-input-dark" step="1" style="width:100%;" onchange="posterSetProp('rot', this.value)">
+                    </div>
+                    <label style="font-size:0.75em; color:#aaa; display:block; margin-bottom:4px;" data-i18n="poster.align_page">Align</label>
+                    <div style="display:flex; gap:4px; margin-bottom:6px;">
+                        <button type="button" style="flex:1; padding:5px 4px; background:#444; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.82em;" onclick="posterAlign('left')" data-i18n-title="poster.al.left" title="Align left">⇤</button>
+                        <button type="button" style="flex:1; padding:5px 4px; background:#444; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.82em;" onclick="posterAlign('hcenter')" data-i18n-title="poster.al.hcenter" title="Center horizontally">↔</button>
+                        <button type="button" style="flex:1; padding:5px 4px; background:#444; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.82em;" onclick="posterAlign('right')" data-i18n-title="poster.al.right" title="Align right">⇥</button>
+                        <button type="button" style="flex:1; padding:5px 4px; background:#444; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.82em;" onclick="posterAlign('top')" data-i18n-title="poster.al.top" title="Align top">⤒</button>
+                        <button type="button" style="flex:1; padding:5px 4px; background:#444; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.82em;" onclick="posterAlign('vcenter')" data-i18n-title="poster.al.vcenter" title="Center vertically">↕</button>
+                        <button type="button" style="flex:1; padding:5px 4px; background:#444; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.82em;" onclick="posterAlign('bottom')" data-i18n-title="poster.al.bottom" title="Align bottom">⤓</button>
+                    </div>
+                    <label style="font-size:0.75em; color:#aaa; display:block; margin-bottom:4px;" data-i18n="poster.arrange">Arrange</label>
+                    <div style="display:flex; gap:4px; margin-bottom:10px;">
+                        <button type="button" style="flex:1; padding:5px 4px; background:#444; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.82em;" onclick="posterArrange('front')" data-i18n="poster.ar.front">To front</button>
+                        <button type="button" style="flex:1; padding:5px 4px; background:#444; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.82em;" onclick="posterArrange('forward')" data-i18n="poster.ar.forward">Forward</button>
+                        <button type="button" style="flex:1; padding:5px 4px; background:#444; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.82em;" onclick="posterArrange('backward')" data-i18n="poster.ar.backward">Backward</button>
+                        <button type="button" style="flex:1; padding:5px 4px; background:#444; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.82em;" onclick="posterArrange('back')" data-i18n="poster.ar.back">To back</button>
+                    </div>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" class="btn-full" style="background:#555; margin:0;" onclick="posterDuplicate()" data-i18n="poster.duplicate">Duplicate</button>
+                        <button type="button" class="btn-full btn-danger" style="margin:0;" onclick="posterDeleteSelected()" data-i18n="poster.delete">Delete</button>
+                    </div>
                 </div>
-                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.85em; color: #ccc; cursor: pointer; margin-bottom: 10px;">
-                    <input type="checkbox" id="poster-margins-toggle" checked onchange="uiState.posterMargins = this.checked; render();" style="width: auto; margin: 0;">
-                    <span data-i18n="poster.margins">Show printer margin (¼ in)</span>
-                </label>
-                <div style="font-size: 0.8em; color: #999; font-style: italic; padding: 8px; background: #232323; border-radius: 4px;" data-i18n="poster.coming">Text, images, arrows and shapes are coming in the next update.</div>
+
+                <div class="collapse-header" data-collapse-target="poster-items-body" onclick="toggleCollapse(this)">
+                    <span class="title" data-i18n="poster.items">On this sign <span id="poster-items-badge" class="badge">0</span></span>
+                    <span class="chevron">▼</span>
+                </div>
+                <div id="poster-items-body" class="collapse-body">
+                    <ul class="item-list" id="poster-items-list"></ul>
+                </div>
+
+                <div class="collapse-header" data-collapse-target="poster-page-body" onclick="toggleCollapse(this)" style="margin-top:6px;">
+                    <span class="title" data-i18n="poster.page">Page setup</span>
+                    <span class="chevron">▼</span>
+                </div>
+                <div id="poster-page-body" class="collapse-body">
+                    <div class="input-group" style="margin-top:10px;">
+                        <label data-i18n="poster.paper" for="poster-paper">Paper size</label>
+                        <select id="poster-paper" onchange="setPosterPaper(this.value)" style="width: 100%;"></select>
+                    </div>
+                    <div class="input-group">
+                        <label data-i18n="poster.orientation">Orientation</label>
+                        <div style="display: flex; gap: 8px;">
+                            <button type="button" id="poster-orient-portrait" onclick="setPosterOrient('portrait')" style="flex: 1; padding: 6px; background: #555; color: white; border: none; border-radius: 4px; cursor: pointer;" data-i18n="poster.portrait">Portrait</button>
+                            <button type="button" id="poster-orient-landscape" onclick="setPosterOrient('landscape')" style="flex: 1; padding: 6px; background: #2E75B6; color: white; border: none; border-radius: 4px; cursor: pointer;" data-i18n="poster.landscape">Landscape</button>
+                        </div>
+                        <div id="poster-size-text" style="font-size: 0.8em; color: #999; margin-top: 6px;"></div>
+                    </div>
+                    <div class="input-group">
+                        <label data-i18n="poster.bg" for="poster-bg">Background color</label>
+                        <div style="display: flex; gap: 6px; align-items: center;">
+                            <input type="color" id="poster-bg" value="#ffffff" oninput="setPosterBg(this.value, true)" onchange="setPosterBg(this.value)" style="width: 44px; height: 28px; padding: 0; border: 1px solid #555; background: none;">
+                            <input type="text" id="poster-bg-hex" class="text-input-dark" value="#ffffff" maxlength="7" onchange="setPosterBg(this.value)" style="flex: 1;">
+                        </div>
+                        <div id="poster-bg-palette" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;"></div>
+                    </div>
+                    <label style="display: flex; align-items: center; gap: 8px; font-size: 0.85em; color: #ccc; cursor: pointer; margin-bottom: 6px; text-transform:none; letter-spacing:0;">
+                        <input type="checkbox" id="poster-margins-toggle" checked onchange="uiState.posterMargins = this.checked; render();" style="width: auto; margin: 0;">
+                        <span data-i18n="poster.margins">Show printer margin (¼ in)</span>
+                    </label>
+                </div>
+                <div style="font-size: 0.75em; color: #888; font-style: italic; margin-top:10px;" data-i18n="poster.coming">Images, arrows and shapes are coming in the next update.</div>
             </div>
         </div>
 
@@ -2831,7 +2914,40 @@ const I18N_STRINGS = {
         "poster.bg": "Background color",
         "poster.margins": "Show printer margin (¼ in)",
         "poster.margin.label": "Printer margin",
-        "poster.coming": "Text, images, arrows and shapes are coming in the next update.",
+        "poster.coming": "Images, arrows and shapes are coming in the next update.",
+        "poster.add_text": "+ Add Text",
+        "poster.hint": "Double-click the paper to add text there. Double-click text to edit it.",
+        "poster.text": "Text",
+        "poster.font": "Font",
+        "poster.size": "Size (pt)",
+        "poster.lh": "Line spacing",
+        "poster.bold": "Bold",
+        "poster.italic": "Italic",
+        "poster.align.left": "Align text left",
+        "poster.align.center": "Center text",
+        "poster.align.right": "Align text right",
+        "poster.color": "Color",
+        "poster.rotation": "Rotation (°)",
+        "poster.align_page": "Align (to the page, or to each other)",
+        "poster.al.left": "Align left",
+        "poster.al.hcenter": "Center horizontally",
+        "poster.al.right": "Align right",
+        "poster.al.top": "Align top",
+        "poster.al.vcenter": "Center vertically",
+        "poster.al.bottom": "Align bottom",
+        "poster.arrange": "Arrange",
+        "poster.ar.front": "To front",
+        "poster.ar.forward": "Forward",
+        "poster.ar.backward": "Backward",
+        "poster.ar.back": "To back",
+        "poster.duplicate": "Duplicate",
+        "poster.delete": "Delete",
+        "poster.items": "On this sign",
+        "poster.items.empty": "Nothing on this sign yet.",
+        "poster.page": "Page setup",
+        "poster.text.default": "Your text",
+        "poster.text.empty": "(empty text)",
+        "poster.sel.count": "{n} items selected",
         "poster.print_soon": "Printing signs is coming in an upcoming update.",
         "poster.sheet_note": "Sign page: paper size and background are set in the Sign tab.",
         "pcolors.header": "🎨 Project Colors",
@@ -3656,7 +3772,40 @@ const I18N_STRINGS = {
         "poster.bg": "Color de fondo",
         "poster.margins": "Mostrar margen de impresión (¼ in)",
         "poster.margin.label": "Margen de impresión",
-        "poster.coming": "Texto, imágenes, flechas y formas llegarán en la próxima actualización.",
+        "poster.coming": "Imágenes, flechas y formas llegarán en la próxima actualización.",
+        "poster.add_text": "+ Agregar texto",
+        "poster.hint": "Doble clic en el papel para agregar texto allí. Doble clic en un texto para editarlo.",
+        "poster.text": "Texto",
+        "poster.font": "Fuente",
+        "poster.size": "Tamaño (pt)",
+        "poster.lh": "Interlineado",
+        "poster.bold": "Negrita",
+        "poster.italic": "Cursiva",
+        "poster.align.left": "Alinear texto a la izquierda",
+        "poster.align.center": "Centrar texto",
+        "poster.align.right": "Alinear texto a la derecha",
+        "poster.color": "Color",
+        "poster.rotation": "Rotación (°)",
+        "poster.align_page": "Alinear (a la página, o entre sí)",
+        "poster.al.left": "Alinear a la izquierda",
+        "poster.al.hcenter": "Centrar horizontalmente",
+        "poster.al.right": "Alinear a la derecha",
+        "poster.al.top": "Alinear arriba",
+        "poster.al.vcenter": "Centrar verticalmente",
+        "poster.al.bottom": "Alinear abajo",
+        "poster.arrange": "Organizar",
+        "poster.ar.front": "Al frente",
+        "poster.ar.forward": "Adelante",
+        "poster.ar.backward": "Atrás",
+        "poster.ar.back": "Al fondo",
+        "poster.duplicate": "Duplicar",
+        "poster.delete": "Eliminar",
+        "poster.items": "En este letrero",
+        "poster.items.empty": "Aún no hay nada en este letrero.",
+        "poster.page": "Configurar página",
+        "poster.text.default": "Su texto",
+        "poster.text.empty": "(texto vacío)",
+        "poster.sel.count": "{n} elementos seleccionados",
         "poster.print_soon": "La impresión de letreros llegará en una próxima actualización.",
         "poster.sheet_note": "Página de letrero: el tamaño de papel y el fondo se ajustan en la pestaña Letrero.",
         "pcolors.header": "🎨 Colores del proyecto",
@@ -5624,6 +5773,7 @@ const I18N_STRINGS = {
 
     function clearSelections() {
         selectedShapeIndex = -1; selectedSignIndex = -1; selectedLineIndex = -1; selectedScreenIndex = -1; selectedTextIndex = -1; selectedMeasureIndex = -1; selectedAttendantIndex = -1; if (typeof multiSel !== 'undefined') multiSel = [];
+        if (typeof _posterSel !== 'undefined') _posterSel = [];
     }
 
     // ─── ATTENDANTS MODULE ─────────────────────────────────────────────────────
@@ -13556,7 +13706,7 @@ const I18N_STRINGS = {
         }
         P.bg = _normHex(P.bg) || '#ffffff';
         if (!Array.isArray(P.items)) P.items = [];
-        P.items = P.items.filter(it => it && typeof it === 'object');
+        P.items = P.items.map(posterNormalizeItem).filter(Boolean);
         p.sheet = null;
         p.imgData = null;
         p.pixelsPerFoot = 12 * PIXELS_PER_PAPER_INCH;
@@ -13579,6 +13729,7 @@ const I18N_STRINGS = {
         });
         const pb = document.getElementById('tab-poster');
         if (pb) pb.style.display = isPoster ? '' : 'none';
+        document.body.classList.toggle('poster-mode', isPoster);
     }
     function _setOrientButtons(prefix, orient) {
         const pBtn = document.getElementById(prefix + '-portrait'), lBtn = document.getElementById(prefix + '-landscape');
@@ -13651,6 +13802,9 @@ const I18N_STRINGS = {
             });
             pal.appendChild(makeSaveColorSwatch(() => getActivePage().poster.bg));
         }
+        _posterSel = _posterSel.filter(id => posterItem(id));
+        syncPosterProps();
+        buildPosterItemsList();
     }
     function drawPosterPage(ctx, v, page, isLive) {
         const P = page.poster;
@@ -13679,18 +13833,618 @@ const I18N_STRINGS = {
             ctx.strokeRect(m, m, W - 2 * m, H - 2 * m);
             ctx.restore();
         }
-        if (isLive && !(P.items && P.items.length)) {
-            // Empty-sign hint, screen only.
-            const fs = Math.min(W, H) * 0.045;
-            ctx.save();
-            ctx.fillStyle = 'rgba(128,128,128,0.45)';
-            ctx.font = `${fs}px Helvetica, Arial, "Liberation Sans", sans-serif`;
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            const label = (SHEET_PRESETS[P.paper] ? SHEET_PRESETS[P.paper].label : '') + ' · ' + t(P.orient === 'portrait' ? 'poster.portrait' : 'poster.landscape');
-            ctx.fillText(label, W / 2, H / 2);
-            ctx.restore();
+        posterDrawItems(ctx, v, page, isLive);
+        if (isLive) {
+            posterDrawOverlay(ctx, v, page);
+            if (_posterEditId) posterPositionEditor();
         }
     }
+
+    // ─── Sign editor (Phase 2): text boxes on Sign pages ───────────────────────
+    // Items live in page.poster.items, in world pixels (96 per paper inch):
+    //   text: { id, type:'text', x, y, w, h, rot, text, font, size(pt), bold,
+    //           italic, color, align, lh }
+    // x/y is the top-left of the unrotated box; rotation (degrees) pivots on the
+    // box center. Width is set by the user; height always fits the text.
+    const PT_PX = PIXELS_PER_PAPER_INCH / 72;      // 1 point in world px
+    const POSTER_SNAP_PX = 6;                       // snap distance, screen px
+    const POSTER_HANDLE_PX = 9;                     // handle size, screen px
+    const POSTER_ROT_OFFSET_PX = 26;                // rotation handle offset, screen px
+    // Font registry. Each entry: label, CSS stack for screen. Phase 4 adds
+    // bundled open fonts and fonts imported into the project.
+    const POSTER_FONTS = {
+        helvetica: { label: 'Helvetica', css: 'Helvetica, Arial, "Liberation Sans", sans-serif' },
+        times:     { label: 'Times',     css: '"Times New Roman", Times, "Liberation Serif", serif' },
+        courier:   { label: 'Courier',   css: '"Courier New", Courier, "Liberation Mono", monospace' }
+    };
+    const POSTER_DEFAULT_FONT = 'helvetica';
+
+    let _posterSel = [];            // selected item ids (active page)
+    let _posterDrag = null;         // active drag state
+    let _posterGuides = [];         // snap guides shown during a drag: {x} or {y}
+    let _posterEditId = null;       // id of the text being edited in place
+    let _posterClipboard = null;    // copied items (deep clones)
+    let _posterPropArmed = true;    // one undo step per panel edit
+    const _pmCtx = document.createElement('canvas').getContext('2d');
+
+    function posterActive() { const p = getActivePage(); return !!(p && p.poster); }
+    function posterItems() { const p = getActivePage(); return (p && p.poster) ? p.poster.items : []; }
+    function posterItem(id) { return posterItems().find(it => it.id === id) || null; }
+    function posterSelItems() { return _posterSel.map(posterItem).filter(Boolean); }
+    function posterNewId() { return 'pi' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+    function posterClearSel() { _posterSel = []; if (_posterEditId) posterEndEdit(); }
+
+    function posterFontCSS(it, px) {
+        const f = POSTER_FONTS[it.font] || POSTER_FONTS[POSTER_DEFAULT_FONT];
+        return `${it.italic ? 'italic ' : ''}${it.bold ? 'bold ' : ''}${px}px ${f.css}`;
+    }
+    // Normalize a text item loaded from a file or pasted.
+    function posterNormalizeItem(it) {
+        if (!it || it.type !== 'text') return null;
+        const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
+        it.id = typeof it.id === 'string' && it.id ? it.id : posterNewId();
+        it.x = num(it.x, 0); it.y = num(it.y, 0);
+        it.w = Math.max(10, num(it.w, 300)); it.h = Math.max(1, num(it.h, 50));
+        it.rot = num(it.rot, 0);
+        it.text = typeof it.text === 'string' ? it.text : '';
+        if (!POSTER_FONTS[it.font]) it.font = POSTER_DEFAULT_FONT;
+        it.size = Math.min(2000, Math.max(1, num(it.size, 72)));
+        it.bold = !!it.bold; it.italic = !!it.italic;
+        it.color = _normHex(it.color) || '#000000';
+        if (['left', 'center', 'right'].indexOf(it.align) === -1) it.align = 'center';
+        it.lh = Math.min(4, Math.max(0.6, num(it.lh, 1.15)));
+        return it;
+    }
+
+    // Word-wrap the text to the box width. Updates it.h. Returns lines + metrics.
+    function posterLayout(it) {
+        const px = it.size * PT_PX;
+        _pmCtx.font = posterFontCSS(it, px);
+        const maxW = Math.max(1, it.w);
+        const fits = s => _pmCtx.measureText(s).width <= maxW;
+        const lines = [];
+        const breakLong = (word) => {   // split a word wider than the box
+            let chunk = '';
+            for (const ch of word) {
+                if (chunk && !fits(chunk + ch)) { lines.push(chunk); chunk = ch; } else chunk += ch;
+            }
+            return chunk;
+        };
+        String(it.text || '').split('\n').forEach(par => {
+            let line = '';
+            par.split(/(\s+)/).forEach(tok => {
+                if (!tok) return;
+                const isSpace = /^\s+$/.test(tok);
+                if (fits(line + tok)) { line += tok; return; }
+                if (isSpace) { lines.push(line); line = ''; return; }
+                if (line.trim()) lines.push(line.replace(/\s+$/, ''));
+                line = fits(tok) ? tok : breakLong(tok);
+            });
+            lines.push(line.replace(/\s+$/, ''));
+        });
+        const lh = px * it.lh;
+        it.h = Math.max(lh, lines.length * lh);
+        return { lines, px, lh };
+    }
+
+    // Geometry helpers (item center, world<->local with rotation).
+    function posterCenter(it) { return { x: it.x + it.w / 2, y: it.y + it.h / 2 }; }
+    function posterToLocal(it, p) {
+        const c = posterCenter(it), a = -(it.rot || 0) * Math.PI / 180;
+        const dx = p.x - c.x, dy = p.y - c.y;
+        return { x: dx * Math.cos(a) - dy * Math.sin(a), y: dx * Math.sin(a) + dy * Math.cos(a) };
+    }
+    function posterRotVec(v, deg) {
+        const a = (deg || 0) * Math.PI / 180;
+        return { x: v.x * Math.cos(a) - v.y * Math.sin(a), y: v.x * Math.sin(a) + v.y * Math.cos(a) };
+    }
+    function posterAABB(it) {
+        const c = posterCenter(it);
+        const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
+            const r = posterRotVec({ x: sx * it.w / 2, y: sy * it.h / 2 }, it.rot);
+            return { x: c.x + r.x, y: c.y + r.y };
+        });
+        const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+        return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+    }
+    function posterHitItem(world) {
+        const items = posterItems(), tol = 4 / view.zoom;
+        for (let i = items.length - 1; i >= 0; i--) {
+            const it = items[i];
+            if (it.type === 'text') posterLayout(it);
+            const l = posterToLocal(it, world);
+            if (Math.abs(l.x) <= it.w / 2 + tol && Math.abs(l.y) <= it.h / 2 + tol) return it;
+        }
+        return null;
+    }
+    // Which handle of the (single) selected item is under the cursor.
+    function posterHitHandle(world) {
+        if (_posterSel.length !== 1) return null;
+        const it = posterItem(_posterSel[0]); if (!it) return null;
+        const l = posterToLocal(it, world), hs = (POSTER_HANDLE_PX / view.zoom);
+        const hw = it.w / 2, hh = it.h / 2;
+        const near = (x, y) => Math.abs(l.x - x) <= hs && Math.abs(l.y - y) <= hs;
+        if (near(0, -hh - POSTER_ROT_OFFSET_PX / view.zoom)) return 'rot';
+        if (near(-hw, -hh)) return 'nw'; if (near(hw, -hh)) return 'ne';
+        if (near(hw, hh)) return 'se'; if (near(-hw, hh)) return 'sw';
+        if (near(-hw, 0)) return 'w'; if (near(hw, 0)) return 'e';
+        return null;
+    }
+
+    // ── Drawing ──
+    function posterDrawItems(ctx, v, page, isLive) {
+        (page.poster.items || []).forEach(it => {
+            if (it.type !== 'text') return;
+            if (isLive && it.id === _posterEditId) return;   // the editor shows it
+            const L = posterLayout(it);
+            const c = posterCenter(it);
+            ctx.save();
+            ctx.translate(c.x, c.y);
+            if (it.rot) ctx.rotate(it.rot * Math.PI / 180);
+            ctx.font = posterFontCSS(it, L.px);
+            ctx.fillStyle = it.color;
+            ctx.textBaseline = 'middle';
+            ctx.textAlign = it.align;
+            const ax = it.align === 'left' ? -it.w / 2 : it.align === 'right' ? it.w / 2 : 0;
+            L.lines.forEach((ln, i) => ctx.fillText(ln, ax, -it.h / 2 + L.lh * (i + 0.5)));
+            ctx.restore();
+        });
+    }
+    function posterDrawOverlay(ctx, v, page) {
+        const W = page.poster.widthIn * PIXELS_PER_PAPER_INCH, H = page.poster.heightIn * PIXELS_PER_PAPER_INCH;
+        // Snap guides
+        if (_posterGuides.length) {
+            ctx.save();
+            ctx.strokeStyle = '#e83e8c';
+            ctx.lineWidth = 1 / v.zoom;
+            _posterGuides.forEach(g => {
+                ctx.beginPath();
+                if (g.x !== undefined) { ctx.moveTo(g.x, -20 / v.zoom); ctx.lineTo(g.x, H + 20 / v.zoom); }
+                else { ctx.moveTo(-20 / v.zoom, g.y); ctx.lineTo(W + 20 / v.zoom, g.y); }
+                ctx.stroke();
+            });
+            ctx.restore();
+        }
+        // Selection boxes + handles
+        const sel = posterSelItems();
+        sel.forEach(it => {
+            const c = posterCenter(it);
+            ctx.save();
+            ctx.translate(c.x, c.y);
+            if (it.rot) ctx.rotate(it.rot * Math.PI / 180);
+            ctx.strokeStyle = '#2E75B6';
+            ctx.lineWidth = 1.5 / v.zoom;
+            ctx.setLineDash([5 / v.zoom, 3 / v.zoom]);
+            ctx.strokeRect(-it.w / 2, -it.h / 2, it.w, it.h);
+            ctx.setLineDash([]);
+            if (sel.length === 1 && it.id !== _posterEditId) {
+                const hs = POSTER_HANDLE_PX / v.zoom, ro = POSTER_ROT_OFFSET_PX / v.zoom;
+                ctx.beginPath(); ctx.moveTo(0, -it.h / 2); ctx.lineTo(0, -it.h / 2 - ro + hs / 2); ctx.stroke();
+                ctx.fillStyle = '#ffffff';
+                const sq = (x, y) => { ctx.fillRect(x - hs / 2, y - hs / 2, hs, hs); ctx.strokeRect(x - hs / 2, y - hs / 2, hs, hs); };
+                [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, 0], [1, 0]].forEach(([sx, sy]) => sq(sx * it.w / 2, sy * it.h / 2));
+                ctx.beginPath(); ctx.arc(0, -it.h / 2 - ro, hs / 1.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            }
+            ctx.restore();
+        });
+    }
+
+    // ── Snapping (move) ──
+    // Snaps the moving selection's bounding box to the page edges, center and
+    // printer margin, and to other items' edges and centers.
+    function posterSnapMove(box, excludeIds) {
+        const page = getActivePage(), P = page.poster;
+        const W = P.widthIn * PIXELS_PER_PAPER_INCH, H = P.heightIn * PIXELS_PER_PAPER_INCH;
+        const m = POSTER_MARGIN_IN * PIXELS_PER_PAPER_INCH;
+        const xs = [0, m, W / 2, W - m, W], ys = [0, m, H / 2, H - m, H];
+        P.items.forEach(o => {
+            if (excludeIds.indexOf(o.id) !== -1) return;
+            const b = posterAABB(o);
+            xs.push(b.minX, (b.minX + b.maxX) / 2, b.maxX); ys.push(b.minY, (b.minY + b.maxY) / 2, b.maxY);
+        });
+        const thr = POSTER_SNAP_PX / view.zoom;
+        const best = (vals, targets) => {
+            let r = null;
+            vals.forEach(v => targets.forEach(tg => { const d = tg - v; if (Math.abs(d) <= thr && (!r || Math.abs(d) < Math.abs(r.d))) r = { d, at: tg }; }));
+            return r;
+        };
+        const bx = best([box.minX, (box.minX + box.maxX) / 2, box.maxX], xs);
+        const by = best([box.minY, (box.minY + box.maxY) / 2, box.maxY], ys);
+        const guides = [];
+        if (bx) guides.push({ x: bx.at });
+        if (by) guides.push({ y: by.at });
+        return { dx: bx ? bx.d : 0, dy: by ? by.d : 0, guides };
+    }
+
+    // ── Mouse ──
+    function posterMouseDown(e) {
+        const world = toWorld(getMousePos(e));
+        if (_posterEditId) posterEndEdit();
+        const handle = posterHitHandle(world);
+        if (handle) {
+            const it = posterItem(_posterSel[0]);
+            saveState();
+            const c = posterCenter(it);
+            _posterDrag = { kind: handle === 'rot' ? 'rot' : (handle.length === 1 ? 'width' : 'scale'), handle, id: it.id,
+                start: { x: it.x, y: it.y, w: it.w, h: it.h, size: it.size, rot: it.rot || 0, c } };
+            return;
+        }
+        const hit = posterHitItem(world);
+        if (hit) {
+            if (e.shiftKey) {
+                const i = _posterSel.indexOf(hit.id);
+                if (i === -1) _posterSel.push(hit.id); else _posterSel.splice(i, 1);
+            } else if (_posterSel.indexOf(hit.id) === -1) {
+                _posterSel = [hit.id];
+            }
+            if (_posterSel.indexOf(hit.id) !== -1) {
+                const sel = posterSelItems();
+                _posterDrag = { kind: 'move', startWorld: world, moved: false,
+                    starts: sel.map(it => ({ id: it.id, x: it.x, y: it.y })), undoSaved: false };
+            }
+        } else if (!e.shiftKey) {
+            _posterSel = [];
+        }
+        syncPosterPanel();
+        render();
+    }
+    function posterMouseMove(e) {
+        const world = toWorld(getMousePos(e));
+        if (!_posterDrag) {
+            // Hover cursor
+            const h = posterHitHandle(world);
+            const curs = { rot: 'grab', nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', w: 'ew-resize', e: 'ew-resize' };
+            canvas.style.cursor = h ? curs[h] : (posterHitItem(world) ? 'move' : 'default');
+            return;
+        }
+        const d = _posterDrag;
+        if (d.kind === 'move') {
+            let dx = world.x - d.startWorld.x, dy = world.y - d.startWorld.y;
+            if (!d.moved && Math.hypot(dx * view.zoom, dy * view.zoom) < 3) return;
+            if (!d.undoSaved) { saveState(); d.undoSaved = true; }
+            d.moved = true;
+            // Shift: lock to horizontal or vertical movement.
+            if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+            const items = d.starts.map(s => posterItem(s.id)).filter(Boolean);
+            items.forEach((it, i) => { it.x = d.starts[i].x + dx; it.y = d.starts[i].y + dy; });
+            _posterGuides = [];
+            if (!e.altKey && items.length) {
+                const boxes = items.map(posterAABB);
+                const box = { minX: Math.min(...boxes.map(b => b.minX)), maxX: Math.max(...boxes.map(b => b.maxX)),
+                              minY: Math.min(...boxes.map(b => b.minY)), maxY: Math.max(...boxes.map(b => b.maxY)) };
+                const sn = posterSnapMove(box, items.map(it => it.id));
+                items.forEach(it => { it.x += sn.dx; it.y += sn.dy; });
+                _posterGuides = sn.guides;
+            }
+        } else {
+            const it = posterItem(d.id); if (!it) return;
+            const s = d.start;
+            const toLocal0 = p => posterRotVec({ x: p.x - s.c.x, y: p.y - s.c.y }, -s.rot);
+            const l = toLocal0(world);
+            if (d.kind === 'rot') {
+                let ang = Math.atan2(world.y - s.c.y, world.x - s.c.x) * 180 / Math.PI + 90;
+                if (e.shiftKey) ang = Math.round(ang / 15) * 15;
+                else { const near = Math.round(ang / 90) * 90; if (Math.abs(ang - near) < 3) ang = near; }
+                ang = ((ang % 360) + 540) % 360 - 180;
+                it.rot = Math.round(ang * 10) / 10;
+                // Keep the center where it was.
+                it.x = s.c.x - it.w / 2; it.y = s.c.y - it.h / 2;
+            } else if (d.kind === 'width') {
+                const sx = d.handle === 'e' ? 1 : -1;
+                const anchorL = { x: -sx * s.w / 2, y: 0 };
+                const newW = Math.max(20, (l.x - anchorL.x) * sx);
+                it.w = newW;
+                posterLayout(it);
+                const A = posterRotVec(anchorL, s.rot);
+                const c = posterRotVec({ x: sx * newW / 2, y: (it.h - s.h) / 2 }, s.rot);
+                const cx = s.c.x + A.x + c.x, cy = s.c.y + A.y + c.y;
+                // Keep the anchored edge fixed: center = anchor + half the new width.
+                it.x = cx - it.w / 2; it.y = cy - it.h / 2;
+            } else if (d.kind === 'scale') {
+                const sx = d.handle.indexOf('e') !== -1 ? 1 : -1, sy = d.handle.indexOf('s') !== -1 ? 1 : -1;
+                const anchorL = { x: -sx * s.w / 2, y: -sy * s.h / 2 };
+                const diag = { x: sx * s.w, y: sy * s.h };
+                const k = Math.max(0.05, ((l.x - anchorL.x) * diag.x + (l.y - anchorL.y) * diag.y) / (diag.x * diag.x + diag.y * diag.y));
+                it.size = Math.max(1, Math.round(s.size * k * 10) / 10);
+                it.w = Math.max(20, s.w * (it.size / s.size));
+                posterLayout(it);
+                const A = posterRotVec(anchorL, s.rot);
+                const c = posterRotVec({ x: sx * it.w / 2, y: sy * it.h / 2 }, s.rot);
+                const cx = s.c.x + A.x + c.x, cy = s.c.y + A.y + c.y;
+                it.x = cx - it.w / 2; it.y = cy - it.h / 2;
+            }
+        }
+        hasUnsavedChanges = true;
+        render();
+        if (d.kind !== 'move') syncPosterProps();
+    }
+    function posterMouseUp() {
+        if (!_posterDrag) return;
+        const wasClick = _posterDrag.kind === 'move' && !_posterDrag.moved;
+        _posterDrag = null;
+        _posterGuides = [];
+        if (!wasClick) hasUnsavedChanges = true;
+        syncPosterPanel();
+        render();
+    }
+    function posterDblClick(e) {
+        const world = toWorld(getMousePos(e));
+        const hit = posterHitItem(world);
+        if (hit && hit.type === 'text') { _posterSel = [hit.id]; posterBeginEdit(hit.id, false); }
+        else if (!hit) {
+            // Double-click on empty paper: new text box there.
+            posterAddText(world);
+        }
+    }
+
+    // ── In-place text editing ──
+    function posterEditorEl() {
+        let ta = document.getElementById('poster-text-editor');
+        if (ta) return ta;
+        ta = document.createElement('textarea');
+        ta.id = 'poster-text-editor';
+        ta.spellcheck = true;
+        ta.style.cssText = 'display:none; position:absolute; z-index:50; margin:0; padding:0; border:none; outline:1px dashed #2E75B6; ' +
+            'background:transparent; resize:none; overflow:hidden; white-space:pre-wrap; overflow-wrap:break-word; transform-origin:50% 50%;';
+        document.getElementById('viewport').appendChild(ta);
+        ta.addEventListener('input', () => {
+            const it = posterItem(_posterEditId); if (!it) return;
+            it.text = ta.value;
+            posterLayout(it);
+            posterPositionEditor();
+            hasUnsavedChanges = true;
+            const pt = document.getElementById('poster-text'); if (pt && document.activeElement !== pt) pt.value = it.text;
+            render();
+        });
+        ta.addEventListener('keydown', ev => {
+            ev.stopPropagation();
+            if (ev.key === 'Escape' || (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey))) { ev.preventDefault(); posterEndEdit(); }
+        });
+        ta.addEventListener('blur', () => { if (_posterEditId) posterEndEdit(); });
+        return ta;
+    }
+    function posterPositionEditor() {
+        const it = posterItem(_posterEditId), ta = document.getElementById('poster-text-editor');
+        if (!it || !ta) return;
+        const L = posterLayout(it), z = view.zoom;
+        ta.style.font = posterFontCSS(it, L.px * z);
+        ta.style.lineHeight = (L.lh * z) + 'px';
+        ta.style.color = it.color;
+        ta.style.textAlign = it.align;
+        ta.style.width = (it.w * z) + 'px';
+        ta.style.height = (it.h * z) + 'px';
+        ta.style.left = (it.x * z + view.x) + 'px';
+        ta.style.top = (it.y * z + view.y) + 'px';
+        ta.style.transform = it.rot ? `rotate(${it.rot}deg)` : '';
+    }
+    function posterBeginEdit(id, selectAll) {
+        const it = posterItem(id); if (!it) return;
+        saveState();
+        _posterEditId = id;
+        const ta = posterEditorEl();
+        ta.value = it.text;
+        ta.style.display = 'block';
+        posterPositionEditor();
+        ta.focus();
+        if (selectAll) ta.select(); else ta.setSelectionRange(ta.value.length, ta.value.length);
+        render();
+    }
+    function posterEndEdit() {
+        const id = _posterEditId; _posterEditId = null;
+        const ta = document.getElementById('poster-text-editor');
+        if (ta) { ta.style.display = 'none'; ta.blur(); }
+        const it = id && posterItem(id);
+        if (it && !it.text.trim()) {
+            // An empty text box isn't kept.
+            const items = posterItems(); items.splice(items.indexOf(it), 1);
+            _posterSel = _posterSel.filter(s => s !== id);
+        }
+        syncPosterPanel();
+        render();
+    }
+
+    // ── Commands ──
+    function posterAddText(atWorld) {
+        const page = getActivePage(); if (!page || !page.poster) return;
+        const P = page.poster;
+        const W = P.widthIn * PIXELS_PER_PAPER_INCH, H = P.heightIn * PIXELS_PER_PAPER_INCH;
+        saveState();
+        const size = Math.max(12, Math.round(Math.min(P.widthIn, P.heightIn) * 6));   // ~66pt on 11×17
+        const it = posterNormalizeItem({ type: 'text', text: t('poster.text.default'), font: POSTER_DEFAULT_FONT, size,
+            bold: true, color: '#000000', align: 'center', w: W * 0.6, x: 0, y: 0 });
+        posterLayout(it);
+        const cx = atWorld ? atWorld.x : W / 2, cy = atWorld ? atWorld.y : H / 2;
+        it.x = cx - it.w / 2; it.y = cy - it.h / 2;
+        P.items.push(it);
+        _posterSel = [it.id];
+        hasUnsavedChanges = true;
+        syncPosterPanel();
+        posterBeginEdit(it.id, true);
+    }
+    function posterDeleteSelected() {
+        const items = posterItems(); if (!_posterSel.length) return;
+        saveState();
+        for (let i = items.length - 1; i >= 0; i--) if (_posterSel.indexOf(items[i].id) !== -1) items.splice(i, 1);
+        _posterSel = [];
+        hasUnsavedChanges = true;
+        syncPosterPanel(); render();
+    }
+    function posterPasteItems(list, offset) {
+        const items = posterItems(); if (!list || !list.length || !posterActive()) return;
+        saveState();
+        const off = offset == null ? 0.25 * PIXELS_PER_PAPER_INCH : offset;
+        const ids = [];
+        list.forEach(src => {
+            const c = posterNormalizeItem(JSON.parse(JSON.stringify(src)));
+            if (!c) return;
+            c.id = posterNewId(); c.x += off; c.y += off;
+            items.push(c); ids.push(c.id);
+        });
+        _posterSel = ids;
+        hasUnsavedChanges = true;
+        syncPosterPanel(); render();
+    }
+    function posterDuplicate() { posterPasteItems(posterSelItems()); }
+    function posterCopy() { const s = posterSelItems(); if (s.length) _posterClipboard = JSON.parse(JSON.stringify(s)); }
+    function posterArrange(how) {
+        const items = posterItems(), sel = posterSelItems(); if (!sel.length) return;
+        saveState();
+        const rest = items.filter(it => _posterSel.indexOf(it.id) === -1);
+        let out;
+        if (how === 'front') out = rest.concat(sel);
+        else if (how === 'back') out = sel.concat(rest);
+        else {
+            out = items.slice();
+            const step = how === 'forward' ? 1 : -1;
+            const order = step === 1 ? out.map((_, i) => out.length - 1 - i) : out.map((_, i) => i);
+            order.forEach(i => {
+                const j = i + step;
+                if (_posterSel.indexOf(out[i].id) !== -1 && j >= 0 && j < out.length && _posterSel.indexOf(out[j].id) === -1) {
+                    const tmp = out[i]; out[i] = out[j]; out[j] = tmp;
+                }
+            });
+        }
+        items.length = 0; out.forEach(it => items.push(it));
+        hasUnsavedChanges = true;
+        syncPosterPanel(); render();
+    }
+    // Align: one item aligns to the printable area (inside the printer margin);
+    // several items align to their combined bounds.
+    function posterAlign(how) {
+        const sel = posterSelItems(); if (!sel.length) return;
+        const P = getActivePage().poster;
+        const W = P.widthIn * PIXELS_PER_PAPER_INCH, H = P.heightIn * PIXELS_PER_PAPER_INCH;
+        const m = POSTER_MARGIN_IN * PIXELS_PER_PAPER_INCH;
+        let ref;
+        if (sel.length === 1) ref = { minX: m, maxX: W - m, minY: m, maxY: H - m };
+        else { const bs = sel.map(posterAABB); ref = { minX: Math.min(...bs.map(b => b.minX)), maxX: Math.max(...bs.map(b => b.maxX)), minY: Math.min(...bs.map(b => b.minY)), maxY: Math.max(...bs.map(b => b.maxY)) }; }
+        saveState();
+        sel.forEach(it => {
+            const b = posterAABB(it);
+            if (how === 'left') it.x += ref.minX - b.minX;
+            if (how === 'right') it.x += ref.maxX - b.maxX;
+            if (how === 'hcenter') it.x += (ref.minX + ref.maxX) / 2 - (b.minX + b.maxX) / 2;
+            if (how === 'top') it.y += ref.minY - b.minY;
+            if (how === 'bottom') it.y += ref.maxY - b.maxY;
+            if (how === 'vcenter') it.y += (ref.minY + ref.maxY) / 2 - (b.minY + b.maxY) / 2;
+        });
+        hasUnsavedChanges = true;
+        render();
+    }
+    // Set a property on every selected text item from the panel.
+    function posterSetProp(prop, value, live) {
+        const sel = posterSelItems(); if (!sel.length) return;
+        if (_posterPropArmed) { saveState(); _posterPropArmed = false; }
+        if (!live) _posterPropArmed = true;
+        sel.forEach(it => {
+            if (prop === 'color') { const h = _normHex(value); if (h) it.color = h; }
+            else if (prop === 'size') { const n = parseFloat(value); if (n > 0) { const c = posterCenter(it); it.size = Math.min(2000, n); posterLayout(it); it.y = c.y - it.h / 2; } }
+            else if (prop === 'rot') { const n = parseFloat(value); if (isFinite(n)) { const c = posterCenter(it); it.rot = ((n % 360) + 540) % 360 - 180; it.x = c.x - it.w / 2; it.y = c.y - it.h / 2; } }
+            else if (prop === 'lh') { const n = parseFloat(value); if (n > 0) it.lh = n; }
+            else if (prop === 'bold' || prop === 'italic') it[prop] = !!value;
+            else if (prop === 'text') it.text = String(value);
+            else it[prop] = value;
+            if (it.type === 'text') posterLayout(it);
+        });
+        hasUnsavedChanges = true;
+        if (_posterEditId) posterPositionEditor();
+        render();
+        if (!live || prop === 'color') syncPosterProps();
+    }
+
+    // ── Panel ──
+    function posterItemLabel(it) {
+        const first = String(it.text || '').split('\n').find(s => s.trim()) || '';
+        return first.length > 28 ? first.slice(0, 27) + '…' : (first || t('poster.text.empty'));
+    }
+    function syncPosterProps() {
+        const box = document.getElementById('poster-props'); if (!box) return;
+        const sel = posterSelItems();
+        box.style.display = sel.length ? 'block' : 'none';
+        if (!sel.length) return;
+        const it = sel[0];
+        const set = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v; };
+        set('poster-text', it.text);
+        const ptxt = document.getElementById('poster-text');
+        if (ptxt) ptxt.disabled = sel.length > 1;
+        const fsel = document.getElementById('poster-font');
+        if (fsel) {
+            const want = Object.keys(POSTER_FONTS).join('|');
+            if (fsel.dataset.fonts !== want) {
+                fsel.innerHTML = Object.keys(POSTER_FONTS).map(k => `<option value="${escapeHTML(k)}" style="font-family:${escapeHTML(POSTER_FONTS[k].css)}">${escapeHTML(POSTER_FONTS[k].label)}</option>`).join('');
+                fsel.dataset.fonts = want;
+            }
+            fsel.value = it.font;
+        }
+        set('poster-size', +it.size.toFixed(1));
+        set('poster-lh', String(it.lh));
+        set('poster-rot', +(it.rot || 0).toFixed(1));
+        set('poster-color', it.color); set('poster-color-hex', it.color);
+        const tog = (id, on) => { const el = document.getElementById(id); if (el) { el.style.background = on ? '#2E75B6' : '#444'; } };
+        tog('poster-bold', it.bold); tog('poster-italic', it.italic);
+        ['left', 'center', 'right'].forEach(a => tog('poster-align-' + a, it.align === a));
+        const pal = document.getElementById('poster-color-palette');
+        if (pal) {
+            pal.innerHTML = '';
+            paletteColors().forEach(c => {
+                const sw = document.createElement('div');
+                sw.className = 'color-swatch';
+                sw.style.cssText = `background-color: ${c}; width: 20px; height: 20px; border-radius: 3px; cursor: pointer; border: 1px solid #555;`;
+                sw.title = c;
+                sw.addEventListener('click', () => posterSetProp('color', c));
+                pal.appendChild(sw);
+            });
+            pal.appendChild(makeSaveColorSwatch(() => (posterSelItems()[0] || {}).color));
+        }
+        const cnt = document.getElementById('poster-sel-count');
+        if (cnt) cnt.textContent = sel.length > 1 ? t('poster.sel.count', { n: sel.length }) : '';
+    }
+    function buildPosterItemsList() {
+        const el = document.getElementById('poster-items-list'); if (!el) return;
+        const items = posterItems();
+        const badge = document.getElementById('poster-items-badge'); if (badge) badge.textContent = items.length;
+        if (!items.length) { el.innerHTML = `<li style="font-size:0.8em; color:#888; padding:6px;">${escapeHTML(t('poster.items.empty'))}</li>`; return; }
+        // Listed top-most first, like a layers panel.
+        el.innerHTML = items.slice().reverse().map(it => `<li class="list-item${_posterSel.indexOf(it.id) !== -1 ? ' active' : ''}" data-pid="${escapeHTML(it.id)}">
+            <span style="pointer-events:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">T&nbsp; ${escapeHTML(posterItemLabel(it))}</span></li>`).join('');
+        el.querySelectorAll('li[data-pid]').forEach(li => li.addEventListener('click', ev => {
+            const id = li.dataset.pid;
+            if (ev.shiftKey) { const i = _posterSel.indexOf(id); if (i === -1) _posterSel.push(id); else _posterSel.splice(i, 1); }
+            else _posterSel = [id];
+            syncPosterPanel(); render();
+        }));
+        el.querySelectorAll('li[data-pid]').forEach(li => li.addEventListener('dblclick', () => posterBeginEdit(li.dataset.pid, false)));
+    }
+
+    // ── Keyboard (capture phase, Sign pages only) ──
+    window.addEventListener('keydown', e => {
+        if (!posterActive()) return;
+        const tag = (e.target && e.target.tagName || '').toUpperCase();
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+        if (document.querySelector('.modal-overlay.show')) return;
+        const mod = e.ctrlKey || e.metaKey;
+        let handled = true;
+        if ((e.key === 'Delete' || e.key === 'Backspace') && _posterSel.length) posterDeleteSelected();
+        else if (e.key === 'Escape' && _posterSel.length) { _posterSel = []; syncPosterPanel(); render(); }
+        else if (e.key === 'Enter' && _posterSel.length === 1) posterBeginEdit(_posterSel[0], false);
+        else if (mod && (e.key === 'd' || e.key === 'D') && _posterSel.length) posterDuplicate();
+        else if (mod && (e.key === 'c' || e.key === 'C') && _posterSel.length) posterCopy();
+        else if (mod && (e.key === 'x' || e.key === 'X') && _posterSel.length) { posterCopy(); posterDeleteSelected(); }
+        else if (mod && (e.key === 'v' || e.key === 'V') && _posterClipboard) posterPasteItems(_posterClipboard);
+        else if (mod && (e.key === 'a' || e.key === 'A')) { _posterSel = posterItems().map(it => it.id); syncPosterPanel(); render(); }
+        else if (e.key.indexOf('Arrow') === 0 && _posterSel.length) {
+            // Nudge: 1/16 in, or 1/4 in with Shift.
+            const step = (e.shiftKey ? 0.25 : 0.0625) * PIXELS_PER_PAPER_INCH;
+            if (!e.repeat) saveState();
+            posterSelItems().forEach(it => {
+                if (e.key === 'ArrowLeft') it.x -= step; if (e.key === 'ArrowRight') it.x += step;
+                if (e.key === 'ArrowUp') it.y -= step; if (e.key === 'ArrowDown') it.y += step;
+            });
+            hasUnsavedChanges = true; render();
+        }
+        else handled = false;
+        if (handled) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
 
     // ─── Grid overlay helpers ──────────────────────────────────────────────────
     // The grid is a screen-only drawing aid (never printed). It stores its
@@ -14003,6 +14757,7 @@ const I18N_STRINGS = {
     function deleteText(i) { saveState(); getActivePage().texts.splice(i,1); selectedTextIndex = -1; updateUI(); triggerUpdate(); }
 
     function switchPage(index) {
+        if (typeof _posterEditId !== 'undefined' && _posterEditId) posterEndEdit();
         project.activePageIndex = index; undoStack = []; redoStack = [];
         clearSelections(); hoveredShapeIndex = -1; hoveredSignIndex = -1; hoveredLineIndex = -1; hoveredScreenIndex = -1; hoveredTextIndex = -1; hoveredMeasureIndex = -1;
         const page = getActivePage(); needsCacheUpdate = true;
@@ -21416,6 +22171,28 @@ const I18N_STRINGS = {
             }
         } catch (err) { console.error("Print Generator Error:", err); alert("Oops! There was an issue preparing the print: " + err.message); document.body.className = ''; }
     }
+
+    // Sign pages get their own mouse handling; floor-plan pages are untouched.
+    // Right/middle button still pans through the original handler.
+    (function installPosterMouse() {
+        const md = canvas.onmousedown, mm = window.onmousemove, mu = window.onmouseup, dbl = canvas.ondblclick;
+        canvas.onmousedown = function (e) {
+            if (posterActive() && e.button === 0) { if (e.detail >= 2) return; posterMouseDown(e); return; }
+            return md && md.call(this, e);
+        };
+        window.onmousemove = function (e) {
+            if (posterActive() && !isPanning) { if (_posterDrag || e.target === canvas) posterMouseMove(e); return; }
+            return mm && mm.call(this, e);
+        };
+        window.onmouseup = function (e) {
+            if (posterActive()) posterMouseUp(e);
+            return mu && mu.call(this, e);
+        };
+        canvas.ondblclick = function (e) {
+            if (posterActive()) { e.preventDefault(); posterDblClick(e); return; }
+            return dbl && dbl.call(this, e);
+        };
+    })();
 
     init();
 </script>
