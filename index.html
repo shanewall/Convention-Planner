@@ -785,6 +785,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
            scrolls as one unit instead of any single section scrolling on its own. */
         #panel-project.panel-content { overflow-y: auto; }
         #panel-poster.panel-content { overflow-y: auto; }
+        .poster-shape-btn { flex: 1; padding: 6px 0; background: #3a3a3a; color: #eee; border: 1px solid #555; border-radius: 3px; cursor: pointer; font-size: 15px; line-height: 1; }
+        .poster-shape-btn:hover { background: #2E75B6; border-color: #2E75B6; }
         body.poster-mode #crosshair-overlay { display: none !important; }
 
         /* A "grow-section" claims a fair share of vertical space in its
@@ -2665,12 +2667,26 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
              already means Key Items (page.signs / project.signTypes). -->
         <div id="panel-poster" class="panel-content">
             <div class="panel-tools">
-                <button class="btn-full btn-primary" onclick="posterAddText()" data-i18n="poster.add_text">+ Add Text</button>
-                <div style="font-size:0.75em; color:#888; margin:6px 0 10px;" data-i18n="poster.hint">Double-click the paper to add text there. Double-click text to edit it.</div>
+                <div style="display:flex; gap:6px;">
+                    <button class="btn-full btn-primary" style="margin:0; flex:1;" onclick="posterAddText()" data-i18n="poster.add_text">+ Add Text</button>
+                    <button class="btn-full btn-primary" style="margin:0; flex:1;" onclick="document.getElementById('poster-image-input').click()" data-i18n="poster.add_image">+ Image / SVG</button>
+                    <input type="file" id="poster-image-input" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg" multiple style="display:none" onchange="posterImportFiles(this.files); this.value='';">
+                </div>
+                <div style="display:flex; gap:4px; margin-top:6px;">
+                    <button type="button" class="poster-shape-btn" onclick="posterAddShape('rect')" data-i18n-title="poster.shape.rect" title="Rectangle">▭</button>
+                    <button type="button" class="poster-shape-btn" onclick="posterAddShape('roundrect')" data-i18n-title="poster.shape.roundrect" title="Rounded rectangle">▢</button>
+                    <button type="button" class="poster-shape-btn" onclick="posterAddShape('ellipse')" data-i18n-title="poster.shape.ellipse" title="Ellipse">◯</button>
+                    <button type="button" class="poster-shape-btn" onclick="posterAddShape('triangle')" data-i18n-title="poster.shape.triangle" title="Triangle">△</button>
+                    <button type="button" class="poster-shape-btn" onclick="posterAddShape('arrow')" data-i18n-title="poster.shape.arrow" title="Block arrow">➜</button>
+                    <button type="button" class="poster-shape-btn" onclick="posterAddShape('line')" data-i18n-title="poster.shape.line" title="Line">╱</button>
+                    <button type="button" class="poster-shape-btn" onclick="posterAddShape('line', 'end')" data-i18n-title="poster.shape.linearrow" title="Line arrow">↗</button>
+                </div>
+                <div style="font-size:0.75em; color:#888; margin:6px 0 10px;" data-i18n="poster.hint">Double-click the paper to add text there. Double-click text to edit it. Drop or paste images onto the sign.</div>
 
                 <!-- Selected item properties -->
                 <div id="poster-props" style="display:none; padding:10px; background:#232323; border-radius:4px; border-left:3px solid #2E75B6; margin-bottom:10px;">
                     <div id="poster-sel-count" style="font-size:0.8em; color:#f1c40f; margin-bottom:6px;"></div>
+                    <div id="pp-text">
                     <div class="input-group">
                         <label data-i18n="poster.text" for="poster-text">Text</label>
                         <textarea id="poster-text" rows="3" class="text-input-dark" style="width:100%; resize:vertical;" onfocus="_posterPropArmed=true" oninput="posterSetProp('text', this.value, true)" onchange="posterSetProp('text', this.value)"></textarea>
@@ -2705,6 +2721,67 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
                             <input type="text" id="poster-color-hex" class="text-input-dark" maxlength="7" onchange="posterSetProp('color', this.value)" style="flex:1;">
                         </div>
                         <div id="poster-color-palette" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;"></div>
+                    </div>
+                    </div>
+                    <!-- Shape properties -->
+                    <div id="pp-shape" style="display:none;">
+                        <div class="input-group" id="pp-shape-fill-group">
+                            <label data-i18n="poster.fill" for="poster-fill">Fill</label>
+                            <div style="display:flex; gap:6px; align-items:center;">
+                                <input type="color" id="poster-fill" value="#2e75b6" oninput="posterSetProp('fill', this.value, true)" onchange="posterSetProp('fill', this.value)" style="width:44px; height:28px; padding:0; border:1px solid #555; background:none;">
+                                <input type="text" id="poster-fill-hex" class="text-input-dark" maxlength="7" onchange="posterSetProp('fill', this.value)" style="flex:1; min-width:0;">
+                                <label style="display:flex; align-items:center; gap:4px; font-size:0.8em; color:#ccc; cursor:pointer; text-transform:none; letter-spacing:0; margin:0;"><input type="checkbox" id="poster-fill-none" style="width:auto; margin:0;" onchange="posterSetProp('fill', this.checked ? null : document.getElementById('poster-fill').value)"><span data-i18n="poster.none">None</span></label>
+                            </div>
+                            <div id="poster-fill-palette" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;"></div>
+                        </div>
+                        <div class="input-group">
+                            <label id="poster-stroke-label" for="poster-stroke">Outline</label>
+                            <div style="display:flex; gap:6px; align-items:center;">
+                                <input type="color" id="poster-stroke" value="#000000" oninput="posterSetProp('stroke', this.value, true)" onchange="posterSetProp('stroke', this.value)" style="width:44px; height:28px; padding:0; border:1px solid #555; background:none;">
+                                <input type="text" id="poster-stroke-hex" class="text-input-dark" maxlength="7" onchange="posterSetProp('stroke', this.value)" style="flex:1; min-width:0;">
+                                <label id="poster-stroke-none-wrap" style="display:flex; align-items:center; gap:4px; font-size:0.8em; color:#ccc; cursor:pointer; text-transform:none; letter-spacing:0; margin:0;"><input type="checkbox" id="poster-stroke-none" style="width:auto; margin:0;" onchange="posterSetProp('stroke', this.checked ? null : document.getElementById('poster-stroke').value)"><span data-i18n="poster.none">None</span></label>
+                            </div>
+                            <div id="poster-stroke-palette" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;"></div>
+                        </div>
+                        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+                            <div class="input-group">
+                                <label id="poster-strokeW-label" for="poster-strokeW">Outline width (pt)</label>
+                                <input type="number" id="poster-strokeW" class="text-input-dark" min="0.25" max="200" step="0.5" style="width:100%;" oninput="posterSetProp('strokeW', this.value, true)" onchange="posterSetProp('strokeW', this.value)">
+                            </div>
+                            <div class="input-group" id="pp-radius-group">
+                                <label data-i18n="poster.radius" for="poster-radius">Corner radius (in)</label>
+                                <input type="number" id="poster-radius" class="text-input-dark" min="0" step="0.05" style="width:100%;" oninput="posterSetProp('radius', this.value, true)" onchange="posterSetProp('radius', this.value)">
+                            </div>
+                            <div class="input-group" id="pp-heads-group">
+                                <label data-i18n="poster.heads" for="poster-heads">Arrowheads</label>
+                                <select id="poster-heads" style="width:100%;" onchange="posterSetProp('heads', this.value)">
+                                    <option value="none" data-i18n="poster.heads.none">None</option>
+                                    <option value="end" data-i18n="poster.heads.end">End</option>
+                                    <option value="both" data-i18n="poster.heads.both">Both ends</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="pp-dir-group" style="margin-bottom:10px;">
+                            <label style="font-size:0.75em; color:#aaa; display:block; margin-bottom:4px;" data-i18n="poster.direction">Point</label>
+                            <div style="display:flex; gap:3px;">
+                                <button type="button" class="poster-shape-btn" onclick="posterSetProp('rot', 0)">→</button>
+                                <button type="button" class="poster-shape-btn" onclick="posterSetProp('rot', 45)">↘</button>
+                                <button type="button" class="poster-shape-btn" onclick="posterSetProp('rot', 90)">↓</button>
+                                <button type="button" class="poster-shape-btn" onclick="posterSetProp('rot', 135)">↙</button>
+                                <button type="button" class="poster-shape-btn" onclick="posterSetProp('rot', 180)">←</button>
+                                <button type="button" class="poster-shape-btn" onclick="posterSetProp('rot', -135)">↖</button>
+                                <button type="button" class="poster-shape-btn" onclick="posterSetProp('rot', -90)">↑</button>
+                                <button type="button" class="poster-shape-btn" onclick="posterSetProp('rot', -45)">↗</button>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Image properties -->
+                    <div id="pp-image" style="display:none;">
+                        <div class="input-group">
+                            <label for="poster-opacity"><span data-i18n="poster.opacity">Opacity</span> <span id="poster-opacity-val" style="color:#888;"></span></label>
+                            <input type="range" id="poster-opacity" min="5" max="100" step="1" style="width:100%;" oninput="posterSetProp('opacity', this.value / 100, true); document.getElementById('poster-opacity-val').textContent = this.value + '%';" onchange="posterSetProp('opacity', this.value / 100)">
+                        </div>
+                        <button type="button" class="btn-full" style="background:#555; margin:0 0 10px;" onclick="posterRestoreRatio()" data-i18n="poster.img.ratio">Restore proportions</button>
                     </div>
                     <div class="input-group">
                         <label data-i18n="poster.rotation" for="poster-rot">Rotation (°)</label>
@@ -2914,9 +2991,9 @@ const I18N_STRINGS = {
         "poster.bg": "Background color",
         "poster.margins": "Show printer margin (¼ in)",
         "poster.margin.label": "Printer margin",
-        "poster.coming": "Images, arrows and shapes are coming in the next update.",
+        "poster.coming": "Printing signs to PDF or paper is coming in an upcoming update.",
         "poster.add_text": "+ Add Text",
-        "poster.hint": "Double-click the paper to add text there. Double-click text to edit it.",
+        "poster.hint": "Double-click the paper to add text there. Double-click text to edit it. Drop or paste images onto the sign.",
         "poster.text": "Text",
         "poster.font": "Font",
         "poster.size": "Size (pt)",
@@ -2945,6 +3022,31 @@ const I18N_STRINGS = {
         "poster.items": "On this sign",
         "poster.items.empty": "Nothing on this sign yet.",
         "poster.page": "Page setup",
+        "poster.add_image": "+ Image / SVG",
+        "poster.image": "Image",
+        "poster.shape.rect": "Rectangle",
+        "poster.shape.roundrect": "Rounded rectangle",
+        "poster.shape.ellipse": "Ellipse",
+        "poster.shape.triangle": "Triangle",
+        "poster.shape.arrow": "Block arrow",
+        "poster.shape.line": "Line",
+        "poster.shape.linearrow": "Line arrow",
+        "poster.fill": "Fill",
+        "poster.stroke": "Outline",
+        "poster.none": "None",
+        "poster.strokeW": "Outline width (pt)",
+        "poster.lineW": "Line width (pt)",
+        "poster.radius": "Corner radius (in)",
+        "poster.heads": "Arrowheads",
+        "poster.heads.none": "None",
+        "poster.heads.end": "End",
+        "poster.heads.both": "Both ends",
+        "poster.direction": "Point",
+        "poster.opacity": "Opacity",
+        "poster.img.ratio": "Restore proportions",
+        "poster.img.big": "Large image: shrunk to {w}×{h} px to keep the project file small.",
+        "poster.img.fail": "Couldn't read that image file.",
+        "poster.img.svgfail": "Couldn't read that SVG file.",
         "poster.text.default": "Your text",
         "poster.text.empty": "(empty text)",
         "poster.sel.count": "{n} items selected",
@@ -3772,9 +3874,9 @@ const I18N_STRINGS = {
         "poster.bg": "Color de fondo",
         "poster.margins": "Mostrar margen de impresión (¼ in)",
         "poster.margin.label": "Margen de impresión",
-        "poster.coming": "Imágenes, flechas y formas llegarán en la próxima actualización.",
+        "poster.coming": "La impresión de letreros a PDF o papel llegará en una próxima actualización.",
         "poster.add_text": "+ Agregar texto",
-        "poster.hint": "Doble clic en el papel para agregar texto allí. Doble clic en un texto para editarlo.",
+        "poster.hint": "Doble clic en el papel para agregar texto allí. Doble clic en un texto para editarlo. Suelte o pegue imágenes en el letrero.",
         "poster.text": "Texto",
         "poster.font": "Fuente",
         "poster.size": "Tamaño (pt)",
@@ -3803,6 +3905,31 @@ const I18N_STRINGS = {
         "poster.items": "En este letrero",
         "poster.items.empty": "Aún no hay nada en este letrero.",
         "poster.page": "Configurar página",
+        "poster.add_image": "+ Imagen / SVG",
+        "poster.image": "Imagen",
+        "poster.shape.rect": "Rectángulo",
+        "poster.shape.roundrect": "Rectángulo redondeado",
+        "poster.shape.ellipse": "Elipse",
+        "poster.shape.triangle": "Triángulo",
+        "poster.shape.arrow": "Flecha gruesa",
+        "poster.shape.line": "Línea",
+        "poster.shape.linearrow": "Flecha de línea",
+        "poster.fill": "Relleno",
+        "poster.stroke": "Contorno",
+        "poster.none": "Ninguno",
+        "poster.strokeW": "Grosor del contorno (pt)",
+        "poster.lineW": "Grosor de línea (pt)",
+        "poster.radius": "Radio de esquina (in)",
+        "poster.heads": "Puntas de flecha",
+        "poster.heads.none": "Ninguna",
+        "poster.heads.end": "Al final",
+        "poster.heads.both": "Ambos extremos",
+        "poster.direction": "Apuntar",
+        "poster.opacity": "Opacidad",
+        "poster.img.ratio": "Restaurar proporciones",
+        "poster.img.big": "Imagen grande: reducida a {w}×{h} px para mantener pequeño el archivo del proyecto.",
+        "poster.img.fail": "No se pudo leer ese archivo de imagen.",
+        "poster.img.svgfail": "No se pudo leer ese archivo SVG.",
         "poster.text.default": "Su texto",
         "poster.text.empty": "(texto vacío)",
         "poster.sel.count": "{n} elementos seleccionados",
@@ -8847,6 +8974,13 @@ const I18N_STRINGS = {
         blurb: "Get your work out\u2014sharp and to scale.",
         intro: "All the planning is worthless if you can't hand it off in a form people trust.",
         youtubeId: ""
+      },
+      {
+        icon: "\uD83E\uDEA7", num: "10",
+        title: "Making Signs",
+        blurb: "Design printable signs right inside your project.",
+        intro: "Every event needs signs\u2014entrances, registration, sections, directions\u2014and they usually get made in a separate program, saved somewhere else, and drift out of step with the plan. Sign pages keep them in the same project, at real paper size, ready to print.",
+        youtubeId: ""
       }
     ];
 
@@ -13833,7 +13967,10 @@ const I18N_STRINGS = {
             ctx.strokeRect(m, m, W - 2 * m, H - 2 * m);
             ctx.restore();
         }
+        // Only what's on the paper prints, so only that is shown.
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
         posterDrawItems(ctx, v, page, isLive);
+        ctx.restore();
         if (isLive) {
             posterDrawOverlay(ctx, v, page);
             if (_posterEditId) posterPositionEditor();
@@ -13879,9 +14016,30 @@ const I18N_STRINGS = {
         return `${it.italic ? 'italic ' : ''}${it.bold ? 'bold ' : ''}${px}px ${f.css}`;
     }
     // Normalize a text item loaded from a file or pasted.
+    const POSTER_SHAPES = ['rect', 'roundrect', 'ellipse', 'triangle', 'arrow', 'line'];
     function posterNormalizeItem(it) {
-        if (!it || it.type !== 'text') return null;
+        if (!it || typeof it !== 'object') return null;
         const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
+        if (it.type === 'image' || it.type === 'shape') {
+            it.id = typeof it.id === 'string' && it.id ? it.id : posterNewId();
+            it.x = num(it.x, 0); it.y = num(it.y, 0);
+            it.w = Math.max(4, num(it.w, 200)); it.h = Math.max(1, num(it.h, 200));
+            it.rot = num(it.rot, 0);
+            if (it.type === 'image') {
+                if (typeof it.asset !== 'string' || !it.asset) return null;
+                it.opacity = Math.min(1, Math.max(0.05, num(it.opacity, 1)));
+            } else {
+                if (POSTER_SHAPES.indexOf(it.kind) === -1) it.kind = 'rect';
+                it.fill = it.fill === null ? null : (_normHex(it.fill) || null);
+                it.stroke = it.stroke === null ? null : (_normHex(it.stroke) || null);
+                it.strokeW = Math.min(200, Math.max(0.25, num(it.strokeW, 3)));
+                it.radius = Math.max(0, num(it.radius, 0.25));       // inches (roundrect)
+                if (['none', 'end', 'both'].indexOf(it.heads) === -1) it.heads = 'none';
+                if (it.kind === 'line') { if (!it.stroke) it.stroke = '#000000'; posterFixLineH(it); }
+            }
+            return it;
+        }
+        if (it.type !== 'text') return null;
         it.id = typeof it.id === 'string' && it.id ? it.id : posterNewId();
         it.x = num(it.x, 0); it.y = num(it.y, 0);
         it.w = Math.max(10, num(it.w, 300)); it.h = Math.max(1, num(it.h, 50));
@@ -13951,9 +14109,10 @@ const I18N_STRINGS = {
         const items = posterItems(), tol = 4 / view.zoom;
         for (let i = items.length - 1; i >= 0; i--) {
             const it = items[i];
-            if (it.type === 'text') posterLayout(it);
+            posterRelayout(it);
             const l = posterToLocal(it, world);
-            if (Math.abs(l.x) <= it.w / 2 + tol && Math.abs(l.y) <= it.h / 2 + tol) return it;
+            const tolY = (it.type === 'shape' && it.kind === 'line') ? tol + 6 / view.zoom : tol;
+            if (Math.abs(l.x) <= it.w / 2 + tol && Math.abs(l.y) <= it.h / 2 + tolY) return it;
         }
         return null;
     }
@@ -13965,15 +14124,36 @@ const I18N_STRINGS = {
         const hw = it.w / 2, hh = it.h / 2;
         const near = (x, y) => Math.abs(l.x - x) <= hs && Math.abs(l.y - y) <= hs;
         if (near(0, -hh - POSTER_ROT_OFFSET_PX / view.zoom)) return 'rot';
-        if (near(-hw, -hh)) return 'nw'; if (near(hw, -hh)) return 'ne';
-        if (near(hw, hh)) return 'se'; if (near(-hw, hh)) return 'sw';
-        if (near(-hw, 0)) return 'w'; if (near(hw, 0)) return 'e';
+        const hs2 = posterHandleSet(it);
+        for (const h of hs2) {
+            const p = POSTER_HANDLE_POS[h];
+            if (near(p[0] * hw, p[1] * hh)) return h;
+        }
         return null;
+    }
+    const POSTER_HANDLE_POS = { nw: [-1, -1], ne: [1, -1], se: [1, 1], sw: [-1, 1], w: [-1, 0], e: [1, 0], n: [0, -1], s: [0, 1] };
+    // Text: corners scale the type, sides set the wrap width. Lines: ends only.
+    // Shapes and images: all eight.
+    function posterHandleSet(it) {
+        if (it.type === 'text') return ['nw', 'ne', 'se', 'sw', 'w', 'e'];
+        if (it.type === 'shape' && it.kind === 'line') return ['w', 'e'];
+        return ['nw', 'ne', 'se', 'sw', 'w', 'e', 'n', 's'];
+    }
+    function posterRelayout(it) {
+        if (it.type === 'text') posterLayout(it);
+        else if (it.type === 'shape' && it.kind === 'line') posterFixLineH(it);
+    }
+    // A line's box height is just enough to hold its stroke and arrowheads.
+    function posterFixLineH(it) {
+        const sw = it.strokeW * PT_PX;
+        it.h = Math.max(2, it.heads === 'none' ? sw : sw * 4);
     }
 
     // ── Drawing ──
     function posterDrawItems(ctx, v, page, isLive) {
         (page.poster.items || []).forEach(it => {
+            if (it.type === 'image') { posterDrawImage(ctx, it, isLive); return; }
+            if (it.type === 'shape') { posterDrawShape(ctx, it, isLive); return; }
             if (it.type !== 'text') return;
             if (isLive && it.id === _posterEditId) return;   // the editor shows it
             const L = posterLayout(it);
@@ -14022,7 +14202,7 @@ const I18N_STRINGS = {
                 ctx.beginPath(); ctx.moveTo(0, -it.h / 2); ctx.lineTo(0, -it.h / 2 - ro + hs / 2); ctx.stroke();
                 ctx.fillStyle = '#ffffff';
                 const sq = (x, y) => { ctx.fillRect(x - hs / 2, y - hs / 2, hs, hs); ctx.strokeRect(x - hs / 2, y - hs / 2, hs, hs); };
-                [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, 0], [1, 0]].forEach(([sx, sy]) => sq(sx * it.w / 2, sy * it.h / 2));
+                posterHandleSet(it).forEach(h => { const p = POSTER_HANDLE_POS[h]; sq(p[0] * it.w / 2, p[1] * it.h / 2); });
                 ctx.beginPath(); ctx.arc(0, -it.h / 2 - ro, hs / 1.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
             }
             ctx.restore();
@@ -14065,7 +14245,12 @@ const I18N_STRINGS = {
             const it = posterItem(_posterSel[0]);
             saveState();
             const c = posterCenter(it);
-            _posterDrag = { kind: handle === 'rot' ? 'rot' : (handle.length === 1 ? 'width' : 'scale'), handle, id: it.id,
+            let kind;
+            if (handle === 'rot') kind = 'rot';
+            else if (handle === 'w' || handle === 'e') kind = 'width';
+            else if (handle === 'n' || handle === 's') kind = 'height';
+            else kind = it.type === 'text' ? 'scale' : 'box';
+            _posterDrag = { kind, handle, id: it.id,
                 start: { x: it.x, y: it.y, w: it.w, h: it.h, size: it.size, rot: it.rot || 0, c } };
             return;
         }
@@ -14132,13 +14317,40 @@ const I18N_STRINGS = {
             } else if (d.kind === 'width') {
                 const sx = d.handle === 'e' ? 1 : -1;
                 const anchorL = { x: -sx * s.w / 2, y: 0 };
-                const newW = Math.max(20, (l.x - anchorL.x) * sx);
+                const newW = Math.max(it.type === 'text' ? 20 : 4, (l.x - anchorL.x) * sx);
                 it.w = newW;
-                posterLayout(it);
+                posterRelayout(it);
                 const A = posterRotVec(anchorL, s.rot);
                 const c = posterRotVec({ x: sx * newW / 2, y: (it.h - s.h) / 2 }, s.rot);
                 const cx = s.c.x + A.x + c.x, cy = s.c.y + A.y + c.y;
                 // Keep the anchored edge fixed: center = anchor + half the new width.
+                it.x = cx - it.w / 2; it.y = cy - it.h / 2;
+            } else if (d.kind === 'height') {
+                const sy = d.handle === 's' ? 1 : -1;
+                const anchorL = { x: 0, y: -sy * s.h / 2 };
+                it.h = Math.max(4, (l.y - anchorL.y) * sy);
+                const A = posterRotVec(anchorL, s.rot);
+                const c = posterRotVec({ x: 0, y: sy * it.h / 2 }, s.rot);
+                const cx = s.c.x + A.x + c.x, cy = s.c.y + A.y + c.y;
+                it.x = cx - it.w / 2; it.y = cy - it.h / 2;
+            } else if (d.kind === 'box') {
+                // Images keep their proportions (Shift frees them); shapes are
+                // free (Shift keeps proportions).
+                const sx = d.handle.indexOf('e') !== -1 ? 1 : -1, sy = d.handle.indexOf('s') !== -1 ? 1 : -1;
+                const anchorL = { x: -sx * s.w / 2, y: -sy * s.h / 2 };
+                const lockRatio = (it.type === 'image') !== !!e.shiftKey;
+                let nw, nh;
+                if (lockRatio) {
+                    const diag = { x: sx * s.w, y: sy * s.h };
+                    const k = Math.max(0.02, ((l.x - anchorL.x) * diag.x + (l.y - anchorL.y) * diag.y) / (diag.x * diag.x + diag.y * diag.y));
+                    nw = s.w * k; nh = s.h * k;
+                } else {
+                    nw = Math.max(4, (l.x - anchorL.x) * sx); nh = Math.max(4, (l.y - anchorL.y) * sy);
+                }
+                it.w = Math.max(4, nw); it.h = Math.max(4, nh);
+                const A = posterRotVec(anchorL, s.rot);
+                const c = posterRotVec({ x: sx * it.w / 2, y: sy * it.h / 2 }, s.rot);
+                const cx = s.c.x + A.x + c.x, cy = s.c.y + A.y + c.y;
                 it.x = cx - it.w / 2; it.y = cy - it.h / 2;
             } else if (d.kind === 'scale') {
                 const sx = d.handle.indexOf('e') !== -1 ? 1 : -1, sy = d.handle.indexOf('s') !== -1 ? 1 : -1;
@@ -14171,7 +14383,8 @@ const I18N_STRINGS = {
         const world = toWorld(getMousePos(e));
         const hit = posterHitItem(world);
         if (hit && hit.type === 'text') { _posterSel = [hit.id]; posterBeginEdit(hit.id, false); }
-        else if (!hit) {
+        else if (hit) { /* double-click on a shape or image: nothing extra */ }
+        else {
             // Double-click on empty paper: new text box there.
             posterAddText(world);
         }
@@ -14337,23 +14550,33 @@ const I18N_STRINGS = {
         if (_posterPropArmed) { saveState(); _posterPropArmed = false; }
         if (!live) _posterPropArmed = true;
         sel.forEach(it => {
-            if (prop === 'color') { const h = _normHex(value); if (h) it.color = h; }
+            if (it.type !== 'text' && ['color', 'size', 'lh', 'bold', 'italic', 'text', 'font', 'align'].indexOf(prop) !== -1) return;
+            if (it.type !== 'shape' && ['fill', 'stroke', 'strokeW', 'radius', 'heads'].indexOf(prop) !== -1) return;
+            if (it.type !== 'image' && prop === 'opacity') return;
+            if (prop === 'fill' || prop === 'stroke') { it[prop] = value === null ? null : (_normHex(value) || it[prop]); if (it.kind === 'line' && prop === 'stroke' && !it.stroke) it.stroke = '#000000'; }
+            else if (prop === 'strokeW') { const n = parseFloat(value); if (n > 0) { const c = posterCenter(it); it.strokeW = Math.min(200, n); posterRelayout(it); it.y = c.y - it.h / 2; } }
+            else if (prop === 'radius') { const n = parseFloat(value); if (n >= 0) it.radius = n; }
+            else if (prop === 'heads') { const c = posterCenter(it); it.heads = value; posterRelayout(it); it.y = c.y - it.h / 2; }
+            else if (prop === 'opacity') { const n = parseFloat(value); if (n > 0) it.opacity = Math.min(1, n); }
+            else if (prop === 'color') { const h = _normHex(value); if (h) it.color = h; }
             else if (prop === 'size') { const n = parseFloat(value); if (n > 0) { const c = posterCenter(it); it.size = Math.min(2000, n); posterLayout(it); it.y = c.y - it.h / 2; } }
             else if (prop === 'rot') { const n = parseFloat(value); if (isFinite(n)) { const c = posterCenter(it); it.rot = ((n % 360) + 540) % 360 - 180; it.x = c.x - it.w / 2; it.y = c.y - it.h / 2; } }
             else if (prop === 'lh') { const n = parseFloat(value); if (n > 0) it.lh = n; }
             else if (prop === 'bold' || prop === 'italic') it[prop] = !!value;
             else if (prop === 'text') it.text = String(value);
             else it[prop] = value;
-            if (it.type === 'text') posterLayout(it);
+            posterRelayout(it);
         });
         hasUnsavedChanges = true;
         if (_posterEditId) posterPositionEditor();
         render();
-        if (!live || prop === 'color') syncPosterProps();
+        if (!live || prop === 'color' || prop === 'fill' || prop === 'stroke') syncPosterProps();
     }
 
     // ── Panel ──
     function posterItemLabel(it) {
+        if (it.type === 'image') { const a = getPosterAssets()[it.asset]; return (a && a.name) || t('poster.image'); }
+        if (it.type === 'shape') return t('poster.shape.' + it.kind);
         const first = String(it.text || '').split('\n').find(s => s.trim()) || '';
         return first.length > 28 ? first.slice(0, 27) + '…' : (first || t('poster.text.empty'));
     }
@@ -14363,7 +14586,14 @@ const I18N_STRINGS = {
         box.style.display = sel.length ? 'block' : 'none';
         if (!sel.length) return;
         const it = sel[0];
+        ['text', 'shape', 'image'].forEach(k => { const el = document.getElementById('pp-' + k); if (el) el.style.display = it.type === k ? 'block' : 'none'; });
         const set = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v; };
+        if (it.type === 'shape') posterSyncShapeProps(it, set);
+        if (it.type === 'image') { set('poster-opacity', Math.round(it.opacity * 100)); const ol = document.getElementById('poster-opacity-val'); if (ol) ol.textContent = Math.round(it.opacity * 100) + '%'; }
+        set('poster-rot', +(it.rot || 0).toFixed(1));
+        const cnt0 = document.getElementById('poster-sel-count');
+        if (cnt0) cnt0.textContent = sel.length > 1 ? t('poster.sel.count', { n: sel.length }) : '';
+        if (it.type !== 'text') return;
         set('poster-text', it.text);
         const ptxt = document.getElementById('poster-text');
         if (ptxt) ptxt.disabled = sel.length > 1;
@@ -14406,14 +14636,279 @@ const I18N_STRINGS = {
         if (!items.length) { el.innerHTML = `<li style="font-size:0.8em; color:#888; padding:6px;">${escapeHTML(t('poster.items.empty'))}</li>`; return; }
         // Listed top-most first, like a layers panel.
         el.innerHTML = items.slice().reverse().map(it => `<li class="list-item${_posterSel.indexOf(it.id) !== -1 ? ' active' : ''}" data-pid="${escapeHTML(it.id)}">
-            <span style="pointer-events:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">T&nbsp; ${escapeHTML(posterItemLabel(it))}</span></li>`).join('');
+            <span style="pointer-events:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${it.type === 'image' ? '🖼' : it.type === 'shape' ? (POSTER_SHAPE_ICON[it.kind] || '▭') : 'T'}&nbsp; ${escapeHTML(posterItemLabel(it))}</span></li>`).join('');
         el.querySelectorAll('li[data-pid]').forEach(li => li.addEventListener('click', ev => {
             const id = li.dataset.pid;
             if (ev.shiftKey) { const i = _posterSel.indexOf(id); if (i === -1) _posterSel.push(id); else _posterSel.splice(i, 1); }
             else _posterSel = [id];
             syncPosterPanel(); render();
         }));
-        el.querySelectorAll('li[data-pid]').forEach(li => li.addEventListener('dblclick', () => posterBeginEdit(li.dataset.pid, false)));
+        el.querySelectorAll('li[data-pid]').forEach(li => li.addEventListener('dblclick', () => { if ((posterItem(li.dataset.pid) || {}).type === 'text') posterBeginEdit(li.dataset.pid, false); }));
+    }
+
+    // ── Shapes (Phase 3) ──
+    // shape: { id, type:'shape', kind, x, y, w, h, rot, fill, stroke, strokeW(pt),
+    //          radius(in, roundrect), heads('none'|'end'|'both', line) }
+    // Shapes are drawn in their box; arrows and lines point right at 0°.
+    const POSTER_SHAPE_ICON = { rect: '▭', roundrect: '▢', ellipse: '◯', triangle: '△', arrow: '➜', line: '╱' };
+    function posterAddShape(kind, heads) {
+        const page = getActivePage(); if (!page || !page.poster) return;
+        const P = page.poster;
+        const W = P.widthIn * PIXELS_PER_PAPER_INCH, H = P.heightIn * PIXELS_PER_PAPER_INCH;
+        saveState();
+        const base = Math.min(W, H) * 0.3;
+        const it = { type: 'shape', kind, x: 0, y: 0, rot: 0, heads: heads || 'none', radius: 0.25, strokeW: 3 };
+        if (kind === 'line') { it.w = base * 1.4; it.h = 10; it.stroke = '#000000'; it.fill = null; it.strokeW = 8; }
+        else if (kind === 'arrow') { it.w = base * 1.4; it.h = base * 0.7; it.fill = '#000000'; it.stroke = null; }
+        else { it.w = (kind === 'ellipse' || kind === 'triangle') ? base : base * 1.3; it.h = base; it.fill = '#2e75b6'; it.stroke = null; }
+        posterNormalizeItem(it);
+        it.x = W / 2 - it.w / 2; it.y = H / 2 - it.h / 2;
+        P.items.push(it);
+        _posterSel = [it.id];
+        hasUnsavedChanges = true;
+        syncPosterPanel(); render();
+    }
+    function posterShapePath(ctx, it) {
+        const w = it.w, h = it.h;
+        ctx.beginPath();
+        if (it.kind === 'ellipse') ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+        else if (it.kind === 'triangle') { ctx.moveTo(0, -h / 2); ctx.lineTo(w / 2, h / 2); ctx.lineTo(-w / 2, h / 2); ctx.closePath(); }
+        else if (it.kind === 'arrow') {
+            const head = Math.min(w * 0.5, h * 0.9), sh = h * 0.25;
+            ctx.moveTo(-w / 2, -sh); ctx.lineTo(w / 2 - head, -sh); ctx.lineTo(w / 2 - head, -h / 2);
+            ctx.lineTo(w / 2, 0); ctx.lineTo(w / 2 - head, h / 2); ctx.lineTo(w / 2 - head, sh); ctx.lineTo(-w / 2, sh);
+            ctx.closePath();
+        } else if (it.kind === 'roundrect') {
+            const r = Math.min(it.radius * PIXELS_PER_PAPER_INCH, w / 2, h / 2);
+            const x0 = -w / 2, y0 = -h / 2, x1 = w / 2, y1 = h / 2;
+            ctx.moveTo(x0 + r, y0); ctx.lineTo(x1 - r, y0); ctx.arcTo(x1, y0, x1, y0 + r, r);
+            ctx.lineTo(x1, y1 - r); ctx.arcTo(x1, y1, x1 - r, y1, r);
+            ctx.lineTo(x0 + r, y1); ctx.arcTo(x0, y1, x0, y1 - r, r);
+            ctx.lineTo(x0, y0 + r); ctx.arcTo(x0, y0, x0 + r, y0, r);
+            ctx.closePath();
+        } else ctx.rect(-w / 2, -h / 2, w, h);
+    }
+    function posterDrawShape(ctx, it, isLive) {
+        const c = posterCenter(it), w = it.w, sw = it.strokeW * PT_PX;
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        if (it.rot) ctx.rotate(it.rot * Math.PI / 180);
+        if (it.kind === 'line') {
+            const hl = it.heads === 'none' ? 0 : sw * 4;
+            const a0 = it.heads === 'both' ? hl * 0.8 : 0, a1 = it.heads !== 'none' ? hl * 0.8 : 0;
+            ctx.strokeStyle = it.stroke || '#000000';
+            ctx.fillStyle = it.stroke || '#000000';
+            ctx.lineWidth = sw;
+            ctx.lineCap = it.heads === 'none' ? 'round' : 'butt';
+            ctx.beginPath(); ctx.moveTo(-w / 2 + a0, 0); ctx.lineTo(w / 2 - a1, 0); ctx.stroke();
+            const head = (x, dir) => { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x - dir * hl, -hl * 0.5); ctx.lineTo(x - dir * hl, hl * 0.5); ctx.closePath(); ctx.fill(); };
+            if (it.heads !== 'none') head(w / 2, 1);
+            if (it.heads === 'both') head(-w / 2, -1);
+        } else {
+            posterShapePath(ctx, it);
+            if (it.fill) { ctx.fillStyle = it.fill; ctx.fill(); }
+            if (it.stroke) { ctx.strokeStyle = it.stroke; ctx.lineWidth = sw; ctx.lineJoin = 'miter'; ctx.stroke(); }
+            if (!it.fill && !it.stroke && isLive) {
+                // Invisible on paper; show a faint outline on screen so it can be found.
+                ctx.strokeStyle = 'rgba(128,128,128,0.6)'; ctx.lineWidth = 1 / view.zoom;
+                ctx.setLineDash([4 / view.zoom, 4 / view.zoom]); ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
+
+    // ── Images (Phase 3) ──
+    // image: { id, type:'image', x, y, w, h, rot, asset, opacity }
+    // The picture itself lives once in project.posterAssets[asset] =
+    //   { name, mime, data (data: URL), w, h }
+    // so a logo used on twenty signs is stored once. Assets are keyed by a hash
+    // of their data; unused ones are dropped when the project is saved.
+    const POSTER_MAX_IMG_PX = 3000;   // longest side kept for raster images
+    const _posterImgCache = new Map();
+    function getPosterAssets() {
+        if (!project.posterAssets || typeof project.posterAssets !== 'object' || Array.isArray(project.posterAssets)) project.posterAssets = {};
+        return project.posterAssets;
+    }
+    function posterAssetImage(id) {
+        const a = getPosterAssets()[id]; if (!a) return null;
+        const hit = _posterImgCache.get(id);
+        if (hit && hit.src === a.data) return hit.img;
+        const img = new Image();
+        img.onload = () => render();
+        img.src = a.data;
+        _posterImgCache.set(id, { img, src: a.data });
+        return img;
+    }
+    function posterDrawImage(ctx, it, isLive) {
+        const img = posterAssetImage(it.asset), c = posterCenter(it);
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        if (it.rot) ctx.rotate(it.rot * Math.PI / 180);
+        if (img && img.complete && img.naturalWidth) {
+            ctx.globalAlpha = it.opacity;
+            ctx.drawImage(img, -it.w / 2, -it.h / 2, it.w, it.h);
+        } else if (isLive) {
+            ctx.fillStyle = 'rgba(128,128,128,0.25)'; ctx.fillRect(-it.w / 2, -it.h / 2, it.w, it.h);
+            ctx.strokeStyle = 'rgba(128,128,128,0.7)'; ctx.lineWidth = 1 / view.zoom;
+            ctx.beginPath(); ctx.moveTo(-it.w / 2, -it.h / 2); ctx.lineTo(it.w / 2, it.h / 2); ctx.moveTo(it.w / 2, -it.h / 2); ctx.lineTo(-it.w / 2, it.h / 2); ctx.stroke();
+        }
+        ctx.restore();
+    }
+    async function posterHash(str) {
+        try {
+            if (window.crypto && crypto.subtle) {
+                const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+                return Array.from(new Uint8Array(buf)).slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
+            }
+        } catch (e) { /* fall through */ }
+        let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+        for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+        h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+        h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+        return (h2 >>> 0).toString(16) + (h1 >>> 0).toString(16);
+    }
+    function _readFile(file, how) {
+        return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r[how](file); });
+    }
+    function _loadImg(src) {
+        return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+    }
+    async function posterImportFiles(files, atWorld) {
+        if (!posterActive()) return;
+        const list = Array.from(files || []).filter(f => /^image\//.test(f.type) || /\.svg$/i.test(f.name));
+        let off = 0;
+        for (const f of list) {
+            try { await posterImportFile(f, atWorld ? { x: atWorld.x + off, y: atWorld.y + off } : null, off); }
+            catch (e) { console.error('Image import failed:', e); showToast(t('poster.img.fail')); }
+            off += 0.3 * PIXELS_PER_PAPER_INCH;
+        }
+    }
+    async function posterImportFile(file, at, off) {
+        const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
+        let data, w, h, mime;
+        if (isSvg) {
+            const text = await _readFile(file, 'readAsText');
+            const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+            const svg = doc.documentElement;
+            if (!svg || svg.nodeName.toLowerCase() !== 'svg' || doc.getElementsByTagName('parsererror').length) { showToast(t('poster.img.svgfail')); return; }
+            const num = v => { const n = parseFloat(v); return (v && isFinite(n) && n > 0 && !/%\s*$/.test(String(v))) ? n : 0; };
+            const vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+            const hasVB = vb.length === 4 && vb[2] > 0 && vb[3] > 0;
+            w = num(svg.getAttribute('width')); h = num(svg.getAttribute('height'));
+            if (hasVB) { if (!w && !h) { w = vb[2]; h = vb[3]; } else if (!w) w = h * vb[2] / vb[3]; else if (!h) h = w * vb[3] / vb[2]; }
+            if (!w || !h) { w = 300; h = 150; }
+            // An SVG with no size draws at 300×150 in an <img>; give it one.
+            if (!num(svg.getAttribute('width')) || !num(svg.getAttribute('height'))) { svg.setAttribute('width', w); svg.setAttribute('height', h); }
+            const out = new XMLSerializer().serializeToString(svg);
+            mime = 'image/svg+xml';
+            data = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(out)));
+            await _loadImg(data);   // throws if the browser can't draw it
+        } else {
+            const url = await _readFile(file, 'readAsDataURL');
+            const img = await _loadImg(url);
+            w = img.naturalWidth; h = img.naturalHeight; mime = file.type || 'image/png';
+            if (!w || !h) throw new Error('empty image');
+            data = url;
+            const big = Math.max(w, h);
+            if (big > POSTER_MAX_IMG_PX) {
+                const k = POSTER_MAX_IMG_PX / big, cw = Math.round(w * k), ch = Math.round(h * k);
+                const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+                cv.getContext('2d').drawImage(img, 0, 0, cw, ch);
+                const jpeg = mime === 'image/jpeg';
+                mime = jpeg ? 'image/jpeg' : 'image/png';
+                data = cv.toDataURL(mime, 0.9);
+                showToast(t('poster.img.big', { w: cw, h: ch }), 3500);
+                w = cw; h = ch;
+            }
+        }
+        const id = 'a' + await posterHash(data);
+        const assets = getPosterAssets();
+        if (!assets[id]) assets[id] = { name: String(file.name || '').replace(/\.[^.]+$/, '').slice(0, 60), mime, data, w, h };
+        const page = getActivePage(); if (!page || !page.poster) return;
+        const P = page.poster;
+        const W = P.widthIn * PIXELS_PER_PAPER_INCH, H = P.heightIn * PIXELS_PER_PAPER_INCH;
+        saveState();
+        const k = Math.min(W * 0.4 / w, H * 0.4 / h);
+        const it = posterNormalizeItem({ type: 'image', asset: id, w: w * k, h: h * k, x: 0, y: 0, rot: 0, opacity: 1 });
+        const cx = at ? at.x : W / 2 + (off || 0), cy = at ? at.y : H / 2 + (off || 0);
+        it.x = cx - it.w / 2; it.y = cy - it.h / 2;
+        P.items.push(it);
+        _posterSel = [it.id];
+        hasUnsavedChanges = true;
+        syncPosterPanel(); render();
+    }
+    function posterRestoreRatio() {
+        const sel = posterSelItems().filter(it => it.type === 'image'); if (!sel.length) return;
+        saveState();
+        sel.forEach(it => {
+            const a = getPosterAssets()[it.asset]; if (!a || !a.w || !a.h) return;
+            const c = posterCenter(it);
+            it.h = it.w * a.h / a.w;
+            it.x = c.x - it.w / 2; it.y = c.y - it.h / 2;
+        });
+        hasUnsavedChanges = true;
+        render();
+    }
+    // Drop assets no sign uses (kept if undo history or the clipboard still
+    // refers to them). Called before saving.
+    function prunePosterAssets() {
+        const assets = getPosterAssets();
+        const keys = Object.keys(assets); if (!keys.length) return;
+        const used = new Set();
+        project.pages.forEach(p => { if (p.poster && Array.isArray(p.poster.items)) p.poster.items.forEach(it => { if (it.type === 'image') used.add(it.asset); }); });
+        let refs = '';
+        try { refs = JSON.stringify([undoStack, redoStack, _posterClipboard]); } catch (e) { refs = ''; }
+        keys.forEach(k => { if (!used.has(k) && refs.indexOf(k) === -1) delete assets[k]; });
+    }
+    function posterInstallDropPaste() {
+        const vp = document.getElementById('viewport'); if (!vp) return;
+        vp.addEventListener('dragover', e => {
+            if (posterActive() && e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') !== -1) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }
+        });
+        vp.addEventListener('drop', e => {
+            if (!posterActive() || !e.dataTransfer || !e.dataTransfer.files.length) return;
+            e.preventDefault(); e.stopPropagation();
+            posterImportFiles(e.dataTransfer.files, toWorld(getMousePos(e)));
+        }, true);
+        document.addEventListener('paste', e => {
+            if (!posterActive()) return;
+            const tag = (e.target && e.target.tagName || '').toUpperCase();
+            if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+            const files = Array.from((e.clipboardData && e.clipboardData.files) || []).filter(f => /^image\//.test(f.type));
+            if (files.length) { e.preventDefault(); posterImportFiles(files); }
+        });
+    }
+
+    // ── Shape/image panel helpers ──
+    function posterPaletteInto(elId, onPick, getColor) {
+        const pal = document.getElementById(elId); if (!pal) return;
+        pal.innerHTML = '';
+        paletteColors().forEach(c => {
+            const sw = document.createElement('div');
+            sw.className = 'color-swatch';
+            sw.style.cssText = `background-color: ${c}; width: 20px; height: 20px; border-radius: 3px; cursor: pointer; border: 1px solid #555;`;
+            sw.title = c;
+            sw.addEventListener('click', () => onPick(c));
+            pal.appendChild(sw);
+        });
+        pal.appendChild(makeSaveColorSwatch(getColor));
+    }
+    function posterSyncShapeProps(it, set) {
+        const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
+        const chk = (id, on) => { const el = document.getElementById(id); if (el) el.checked = on; };
+        const isLine = it.kind === 'line';
+        show('pp-shape-fill-group', !isLine);
+        show('pp-radius-group', it.kind === 'roundrect');
+        show('pp-heads-group', isLine);
+        show('pp-dir-group', isLine || it.kind === 'arrow' || it.kind === 'triangle');
+        show('poster-stroke-none-wrap', !isLine);
+        set('poster-fill', it.fill || '#ffffff'); set('poster-fill-hex', it.fill || ''); chk('poster-fill-none', !it.fill);
+        set('poster-stroke', it.stroke || '#000000'); set('poster-stroke-hex', it.stroke || ''); chk('poster-stroke-none', !it.stroke);
+        const lab = document.getElementById('poster-strokeW-label'); if (lab) lab.textContent = t(isLine ? 'poster.lineW' : 'poster.strokeW');
+        const slab = document.getElementById('poster-stroke-label'); if (slab) slab.textContent = t(isLine ? 'poster.color' : 'poster.stroke');
+        set('poster-strokeW', it.strokeW); set('poster-radius', it.radius); set('poster-heads', it.heads);
+        posterPaletteInto('poster-fill-palette', c => posterSetProp('fill', c), () => (posterSelItems()[0] || {}).fill);
+        posterPaletteInto('poster-stroke-palette', c => posterSetProp('stroke', c), () => (posterSelItems()[0] || {}).stroke);
     }
 
     // ── Keyboard (capture phase, Sign pages only) ──
@@ -14426,7 +14921,7 @@ const I18N_STRINGS = {
         let handled = true;
         if ((e.key === 'Delete' || e.key === 'Backspace') && _posterSel.length) posterDeleteSelected();
         else if (e.key === 'Escape' && _posterSel.length) { _posterSel = []; syncPosterPanel(); render(); }
-        else if (e.key === 'Enter' && _posterSel.length === 1) posterBeginEdit(_posterSel[0], false);
+        else if (e.key === 'Enter' && _posterSel.length === 1 && (posterItem(_posterSel[0]) || {}).type === 'text') posterBeginEdit(_posterSel[0], false);
         else if (mod && (e.key === 'd' || e.key === 'D') && _posterSel.length) posterDuplicate();
         else if (mod && (e.key === 'c' || e.key === 'C') && _posterSel.length) posterCopy();
         else if (mod && (e.key === 'x' || e.key === 'X') && _posterSel.length) { posterCopy(); posterDeleteSelected(); }
@@ -18689,6 +19184,7 @@ const I18N_STRINGS = {
         // project.appVersion to know what version produced the file (useful for
         // bug reports and for future migration logic if save format changes).
         project.appVersion = APP_VERSION;
+        prunePosterAssets();
         const blob = new Blob([JSON.stringify(project)], {type:"application/json"});
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
@@ -18970,6 +19466,13 @@ const I18N_STRINGS = {
         raw.projectColors = Array.isArray(raw.projectColors)
             ? Array.from(new Set(raw.projectColors.map(_normHex).filter(Boolean)))
             : [];
+
+        // Sign images, stored once per project and shared by every sign.
+        if (!raw.posterAssets || typeof raw.posterAssets !== 'object' || Array.isArray(raw.posterAssets)) raw.posterAssets = {};
+        Object.keys(raw.posterAssets).forEach(k => {
+            const a = raw.posterAssets[k];
+            if (!a || typeof a.data !== 'string' || a.data.indexOf('data:image/') !== 0) delete raw.posterAssets[k];
+        });
 
         raw.pages.forEach(p => {
             if (!Array.isArray(p.shapes)) p.shapes = [];
@@ -19333,6 +19836,12 @@ const I18N_STRINGS = {
                 project.attendants.shifts.push(JSON.parse(JSON.stringify(s)));
             }
         });
+
+        // ─── Sign images: add any the incoming file has that we don't ───
+        const _pa = getPosterAssets();
+        if (incoming.posterAssets && typeof incoming.posterAssets === 'object') {
+            Object.keys(incoming.posterAssets).forEach(k => { if (!_pa[k]) _pa[k] = incoming.posterAssets[k]; });
+        }
 
         // ─── Project colors: union, keeping local order first ───
         const _pc = getProjectColors();
@@ -22175,6 +22684,7 @@ const I18N_STRINGS = {
     // Sign pages get their own mouse handling; floor-plan pages are untouched.
     // Right/middle button still pans through the original handler.
     (function installPosterMouse() {
+        posterInstallDropPaste();
         const md = canvas.onmousedown, mm = window.onmousemove, mu = window.onmouseup, dbl = canvas.ondblclick;
         canvas.onmousedown = function (e) {
             if (posterActive() && e.button === 0) { if (e.detail >= 2) return; posterMouseDown(e); return; }
