@@ -2681,9 +2681,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
                     <button type="button" class="poster-shape-btn" onclick="posterAddShape('line')" data-i18n-title="poster.shape.line" title="Line">╱</button>
                     <button type="button" class="poster-shape-btn" onclick="posterAddShape('line', 'end')" data-i18n-title="poster.shape.linearrow" title="Line arrow">↗</button>
                 </div>
-                <div style="font-size:0.75em; color:#888; margin:6px 0 10px;" data-i18n="poster.hint">Double-click the paper to add text there. Double-click text to edit it. Drop or paste images onto the sign.</div>
+                <div style="font-size:0.75em; color:#888; margin:6px 0 10px;" data-i18n="poster.hint">Double-click text to edit it. Drop or paste images onto the sign.</div>
 
-                <!-- Selected item properties -->
+                <!-- Selected item properties. Shown in the RIGHT panel (moved there
+                     by syncRightPanel via RIGHT_PANEL_SECTIONS.poster). -->
+                <div id="poster-sel-section" style="display:none;">
+                <div id="poster-props-empty" style="font-size:0.8em; color:#888; padding:8px 2px 12px;" data-i18n="poster.sel.none">Select something on the sign to change it.</div>
                 <div id="poster-props" style="display:none; padding:10px; background:#232323; border-radius:4px; border-left:3px solid #2E75B6; margin-bottom:10px;">
                     <div id="poster-sel-count" style="font-size:0.8em; color:#f1c40f; margin-bottom:6px;"></div>
                     <div id="pp-text">
@@ -2808,13 +2811,16 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
                         <button type="button" class="btn-full btn-danger" style="margin:0;" onclick="posterDeleteSelected()" data-i18n="poster.delete">Delete</button>
                     </div>
                 </div>
+                </div>
 
+                <div id="poster-items-section" style="display:none;">
                 <div class="collapse-header" data-collapse-target="poster-items-body" onclick="toggleCollapse(this)">
                     <span class="title" data-i18n="poster.items">On this sign <span id="poster-items-badge" class="badge">0</span></span>
                     <span class="chevron">▼</span>
                 </div>
                 <div id="poster-items-body" class="collapse-body">
                     <ul class="item-list" id="poster-items-list"></ul>
+                </div>
                 </div>
 
                 <div class="collapse-header" data-collapse-target="poster-page-body" onclick="toggleCollapse(this)" style="margin-top:6px;">
@@ -2993,7 +2999,7 @@ const I18N_STRINGS = {
         "poster.margin.label": "Printer margin",
         "poster.coming": "Printing signs to PDF or paper is coming in an upcoming update.",
         "poster.add_text": "+ Add Text",
-        "poster.hint": "Double-click the paper to add text there. Double-click text to edit it. Drop or paste images onto the sign.",
+        "poster.hint": "Double-click text to edit it. Drop or paste images onto the sign.",
         "poster.text": "Text",
         "poster.font": "Font",
         "poster.size": "Size (pt)",
@@ -3022,6 +3028,7 @@ const I18N_STRINGS = {
         "poster.items": "On this sign",
         "poster.items.empty": "Nothing on this sign yet.",
         "poster.page": "Page setup",
+        "poster.sel.none": "Select something on the sign to change it.",
         "poster.add_image": "+ Image / SVG",
         "poster.image": "Image",
         "poster.shape.rect": "Rectangle",
@@ -3876,7 +3883,7 @@ const I18N_STRINGS = {
         "poster.margin.label": "Margen de impresión",
         "poster.coming": "La impresión de letreros a PDF o papel llegará en una próxima actualización.",
         "poster.add_text": "+ Agregar texto",
-        "poster.hint": "Doble clic en el papel para agregar texto allí. Doble clic en un texto para editarlo. Suelte o pegue imágenes en el letrero.",
+        "poster.hint": "Doble clic en un texto para editarlo. Suelte o pegue imágenes en el letrero.",
         "poster.text": "Texto",
         "poster.font": "Fuente",
         "poster.size": "Tamaño (pt)",
@@ -3905,6 +3912,7 @@ const I18N_STRINGS = {
         "poster.items": "En este letrero",
         "poster.items.empty": "Aún no hay nada en este letrero.",
         "poster.page": "Configurar página",
+        "poster.sel.none": "Seleccione algo en el letrero para cambiarlo.",
         "poster.add_image": "+ Imagen / SVG",
         "poster.image": "Imagen",
         "poster.shape.rect": "Rectángulo",
@@ -10692,6 +10700,7 @@ const I18N_STRINGS = {
         const vp = document.getElementById('viewport');
         const wBefore = vp.clientWidth;
         const nowCollapsed = el.classList.toggle('collapsed');
+        if (side === 'right' && typeof posterActive === 'function' && posterActive()) _posterRightUserClosed = nowCollapsed;
         const wAfter = vp.clientWidth; // instant collapse: this is the FINAL width
         // The LEFT sidebar moves the canvas's left edge, sliding content. Shift
         // the view by the width delta so the drawing stays visually anchored.
@@ -10830,7 +10839,8 @@ const I18N_STRINGS = {
         screen:   ['screens-section'],
         sign:     ['placed-sign-section'],
         annotate: ['lines-section','text-section'],
-        attendants: ['att-posts-section']
+        attendants: ['att-posts-section'],
+        poster:   ['poster-sel-section', 'poster-items-section']
     };
     // Move the active tab's placed-item sections into the right panel body.
     function syncRightPanel() {
@@ -10857,7 +10867,7 @@ const I18N_STRINGS = {
         } else if (empty) { empty.style.display='none'; }
     }
     function panelTitleFor(tab) {
-        const map = { area:'tab.area', obs:'tab.obs', screen:'tab.screen', sign:'tab.sign', annotate:'tab.annotate', attendants:'tab.attendants' };
+        const map = { area:'tab.area', obs:'tab.obs', screen:'tab.screen', sign:'tab.sign', annotate:'tab.annotate', attendants:'tab.attendants', poster:'tab.poster' };
         return map[tab] ? t(map[tab]) : null;
     }
     function setTab(t) {
@@ -14002,6 +14012,7 @@ const I18N_STRINGS = {
     let _posterEditId = null;       // id of the text being edited in place
     let _posterClipboard = null;    // copied items (deep clones)
     let _posterPropArmed = true;    // one undo step per panel edit
+    let _posterRightUserClosed = false;  // user closed the right panel on a sign page
     const _pmCtx = document.createElement('canvas').getContext('2d');
 
     function posterActive() { const p = getActivePage(); return !!(p && p.poster); }
@@ -14334,13 +14345,16 @@ const I18N_STRINGS = {
                 const cx = s.c.x + A.x + c.x, cy = s.c.y + A.y + c.y;
                 it.x = cx - it.w / 2; it.y = cy - it.h / 2;
             } else if (d.kind === 'box') {
-                // Images keep their proportions (Shift frees them); shapes are
-                // free (Shift keeps proportions).
+                // Images keep their proportions (Shift frees them). Shapes are
+                // free; Shift makes them even (square, circle, equal triangle).
                 const sx = d.handle.indexOf('e') !== -1 ? 1 : -1, sy = d.handle.indexOf('s') !== -1 ? 1 : -1;
                 const anchorL = { x: -sx * s.w / 2, y: -sy * s.h / 2 };
-                const lockRatio = (it.type === 'image') !== !!e.shiftKey;
+                const lockRatio = it.type === 'image' && !e.shiftKey;
                 let nw, nh;
-                if (lockRatio) {
+                if (it.type === 'shape' && e.shiftKey) {
+                    const side = Math.max(4, Math.max((l.x - anchorL.x) * sx, (l.y - anchorL.y) * sy));
+                    nw = side; nh = side;
+                } else if (lockRatio) {
                     const diag = { x: sx * s.w, y: sy * s.h };
                     const k = Math.max(0.02, ((l.x - anchorL.x) * diag.x + (l.y - anchorL.y) * diag.y) / (diag.x * diag.x + diag.y * diag.y));
                     nw = s.w * k; nh = s.h * k;
@@ -14382,12 +14396,8 @@ const I18N_STRINGS = {
     function posterDblClick(e) {
         const world = toWorld(getMousePos(e));
         const hit = posterHitItem(world);
+        // Double-click edits text; on shapes, images or empty paper it does nothing.
         if (hit && hit.type === 'text') { _posterSel = [hit.id]; posterBeginEdit(hit.id, false); }
-        else if (hit) { /* double-click on a shape or image: nothing extra */ }
-        else {
-            // Double-click on empty paper: new text box there.
-            posterAddText(world);
-        }
     }
 
     // ── In-place text editing ──
@@ -14584,6 +14594,14 @@ const I18N_STRINGS = {
         const box = document.getElementById('poster-props'); if (!box) return;
         const sel = posterSelItems();
         box.style.display = sel.length ? 'block' : 'none';
+        const emptyHint = document.getElementById('poster-props-empty');
+        if (emptyHint) emptyHint.style.display = sel.length ? 'none' : '';
+        // Item settings live in the right panel: open it when something is
+        // selected, unless the user closed it while working on a sign.
+        if (sel.length && !_posterRightUserClosed) {
+            const rs = document.getElementById('right-sidebar');
+            if (rs && rs.classList.contains('collapsed')) setTimeout(() => { if (rs.classList.contains('collapsed') && !_posterRightUserClosed) { toggleSidebar('right'); fitPosterView(getActivePage()); render(); } }, 0);
+        }
         if (!sel.length) return;
         const it = sel[0];
         ['text', 'shape', 'image'].forEach(k => { const el = document.getElementById('pp-' + k); if (el) el.style.display = it.type === k ? 'block' : 'none'; });
